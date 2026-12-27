@@ -67,6 +67,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expent.app.R
 import com.expent.app.core.BudgetPacing
 import com.expent.app.core.CategorySpending
+import com.expent.app.core.DailySpending
 import com.expent.app.core.ForecastAccuracy
 import com.expent.app.core.Insight
 import com.expent.app.core.InsightKind
@@ -101,6 +102,7 @@ fun HomeScreen(
     val pages = buildList {
         add(HomePage.BALANCE)
         add(HomePage.SPENDING)
+        add(HomePage.DAILY_SPENDING)
         if (state.forecast.hasForecast) add(HomePage.FORECAST)
         if (state.startingBalanceCents > 0 ||
             state.debtPosition.lentCents > 0 ||
@@ -200,7 +202,7 @@ fun HomeScreen(
     }
 }
 
-private enum class HomePage { BALANCE, SPENDING, FORECAST, NET_WORTH, INSIGHTS }
+private enum class HomePage { BALANCE, SPENDING, DAILY_SPENDING, FORECAST, NET_WORTH, INSIGHTS }
 
 @Composable
 private fun HomePageCard(
@@ -213,6 +215,7 @@ private fun HomePageCard(
     when (page) {
         HomePage.BALANCE -> BalanceCard(state, modifier)
         HomePage.SPENDING -> SpendingCard(state, modifier)
+        HomePage.DAILY_SPENDING -> DailySpendingCard(state, modifier)
         HomePage.FORECAST -> ForecastCard(state.forecast, state.forecastAccuracy, modifier)
         HomePage.NET_WORTH -> NetWorthCard(state, modifier)
         HomePage.INSIGHTS -> InsightsCard(state.insights, onOpenTransaction, onDismiss, modifier)
@@ -527,6 +530,89 @@ private fun SpendingCard(state: HomeUiState, modifier: Modifier = Modifier) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** A card showing how much was spent each day of the month as a bar chart. */
+@Composable
+private fun DailySpendingCard(state: HomeUiState, modifier: Modifier = Modifier) {
+    val daily = state.dailySpending
+    val total = daily.sumOf { it.amountCents }
+    val peak = daily.maxByOrNull { it.amountCents }?.amountCents ?: 0L
+    val hasAnySpending = total > 0
+
+    LedgerCard(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.home_daily_spending_title),
+                style = TitleStrong,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (!hasAnySpending) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.home_empty_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                DailySpendingBarChart(
+                    daily = daily,
+                    peakCents = peak,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(R.string.home_spent_total),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = formatMoney(total),
+                        style = MoneyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A bar graph: each bar is one day of the month, height is that day's spending. */
+@Composable
+private fun DailySpendingBarChart(
+    daily: List<DailySpending>,
+    peakCents: Long,
+    modifier: Modifier = Modifier
+) {
+    if (daily.isEmpty() || peakCents <= 0) return
+    val color = MaterialTheme.colorScheme.primary
+    Canvas(modifier = modifier) {
+        val size = size
+        val barCount = daily.size
+        val barWidth = size.width / barCount * 0.6f
+        val gap = (size.width - barWidth * barCount) / (barCount - 1).coerceAtLeast(1)
+        val maxHeight = size.height - 8f
+
+        daily.forEachIndexed { index, day ->
+            val x = index * (barWidth + gap) + gap / 2
+            val barHeight = (day.amountCents.toFloat() / peakCents) * maxHeight
+            val y = size.height - 8f - barHeight
+            drawRect(
+                color = color,
+                topLeft = Offset(x, y),
+                size = androidx.compose.ui.geometry.Size(barWidth, barHeight)
+            )
         }
     }
 }

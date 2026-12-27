@@ -4,11 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expent.app.core.BudgetPacing
 import com.expent.app.core.CategorySpending
+import com.expent.app.core.DailySpending
 import com.expent.app.core.DebtPosition
 import com.expent.app.core.ForecastAccuracy
 import com.expent.app.core.Insight
 import com.expent.app.core.MonthlyForecast
 import com.expent.app.core.budgetPacing
+import com.expent.app.core.dailySpending
 import com.expent.app.core.debtPosition
 import com.expent.app.core.forecast
 import com.expent.app.core.forecastAccuracy
@@ -46,6 +48,7 @@ data class HomeUiState(
     val incomeCents: Long = 0,
     val expenseCents: Long = 0,
     val spendingByCategory: List<CategorySpending> = emptyList(),
+    val dailySpending: List<DailySpending> = emptyList(),
     val debtPosition: DebtPosition = DebtPosition(),
     val startingBalanceCents: Long = 0,
     /** Running-rate pacing per budgeted category; empty unless viewing the current month. */
@@ -130,6 +133,7 @@ class HomeViewModel @Inject constructor(
         val spending = ctx.transactions.spendingByCategory().withBudgets(budgets)
         val isCurrentMonth = ctx.month == currentMonth
         val today = LocalDate.now()
+        val daysInMonth = ctx.month.lengthOfMonth()
         HomeUiState(
             monthTransactions = ctx.transactions,
             incomeCents = ctx.transactions
@@ -139,6 +143,7 @@ class HomeViewModel @Inject constructor(
                 .filter { it.transaction.type == TransactionType.EXPENSE }
                 .sumOf { it.transaction.amountCents },
             spendingByCategory = spending,
+            dailySpending = ctx.transactions.dailySpending(daysInMonth),
             debtPosition = ctx.debts.debtPosition(),
             startingBalanceCents = forecastCtx.startingBalance,
             pacingByCategory = if (isCurrentMonth) {
