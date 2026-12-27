@@ -25,7 +25,7 @@ enum class TransactionType { EXPENSE, INCOME }
             onDelete = ForeignKey.SET_NULL
         )
     ],
-    indices = [Index("categoryId"), Index("timestamp")]
+    indices = [Index("categoryId"), Index("timestamp"), Index("walletId")]
 )
 data class TransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -35,6 +35,11 @@ data class TransactionEntity(
     val note: String?,
     val timestamp: Long,
     val createdAt: Long = System.currentTimeMillis(),
+    /**
+     * The wallet this transaction belongs to. Null means it uses the default
+     * wallet ("Own Money"); set on migration for all pre-existing rows.
+     */
+    val walletId: Long? = null,
     /**
      * The uid of the account that owns this transaction, stamped at creation
      * so a different account on the same device never sees it. Null on rows

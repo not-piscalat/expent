@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expent.app.R
 import com.expent.app.core.util.DateUtil
 import com.expent.app.data.local.entity.TransactionType
+import com.expent.app.data.local.entity.WalletEntity
 import com.expent.app.ui.components.CategoryIcons
 import com.expent.app.ui.theme.LocalCurrencySymbol
 import com.expent.app.ui.theme.MoneyInput
@@ -67,6 +68,7 @@ fun AddTransactionScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val wallets by viewModel.wallets.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle(false)
     val scope = rememberCoroutineScope()
     var showDatePicker by remember { mutableStateOf(false) }
@@ -155,6 +157,34 @@ fun AddTransactionScreen(
                                 imageVector = CategoryIcons.resolve(category.iconName),
                                 contentDescription = null,
                                 tint = Color(category.colorArgb)
+                            )
+                        },
+                        enabled = !isSaving
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.wallet_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(wallets, key = { it.id }) { wallet ->
+                    FilterChip(
+                        selected = state.selectedWalletId == wallet.id,
+                        onClick = { viewModel.selectWallet(wallet.id) },
+                        label = { Text(wallet.name) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = CategoryIcons.resolve(wallet.iconName),
+                                contentDescription = null,
+                                tint = Color(wallet.colorArgb)
                             )
                         },
                         enabled = !isSaving

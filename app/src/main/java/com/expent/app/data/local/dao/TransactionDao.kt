@@ -8,6 +8,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
 import com.expent.app.data.local.entity.TransactionEntity
+import com.expent.app.data.local.entity.WalletEntity
 import kotlinx.coroutines.flow.Flow
 
 /** A transaction joined with its category's display info for list screens. */
@@ -15,7 +16,9 @@ data class TransactionWithCategory(
     @Embedded val transaction: TransactionEntity,
     @ColumnInfo(name = "categoryName") val categoryName: String?,
     @ColumnInfo(name = "categoryIconName") val categoryIconName: String?,
-    @ColumnInfo(name = "categoryColorArgb") val categoryColorArgb: Long?
+    @ColumnInfo(name = "categoryColorArgb") val categoryColorArgb: Long?,
+    @ColumnInfo(name = "walletName") val walletName: String? = null,
+    @ColumnInfo(name = "walletColorArgb") val walletColorArgb: Long? = null
 )
 
 @Dao
@@ -35,9 +38,12 @@ interface TransactionDao {
 
     @Query(
         """
-        SELECT t.*, c.name AS categoryName, c.iconName AS categoryIconName, c.colorArgb AS categoryColorArgb
+        SELECT t.*,
+               c.name AS categoryName, c.iconName AS categoryIconName, c.colorArgb AS categoryColorArgb,
+               w.name AS walletName, w.colorArgb AS walletColorArgb
         FROM transactions t
         LEFT JOIN categories c ON c.id = t.categoryId
+        LEFT JOIN wallets w ON w.id = t.walletId
         ORDER BY t.timestamp DESC
         """
     )
@@ -45,9 +51,12 @@ interface TransactionDao {
 
     @Query(
         """
-        SELECT t.*, c.name AS categoryName, c.iconName AS categoryIconName, c.colorArgb AS categoryColorArgb
+        SELECT t.*,
+               c.name AS categoryName, c.iconName AS categoryIconName, c.colorArgb AS categoryColorArgb,
+               w.name AS walletName, w.colorArgb AS walletColorArgb
         FROM transactions t
         LEFT JOIN categories c ON c.id = t.categoryId
+        LEFT JOIN wallets w ON w.id = t.walletId
         WHERE t.timestamp >= :startInclusive AND t.timestamp < :endExclusive
         ORDER BY t.timestamp DESC
         """

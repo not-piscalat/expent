@@ -12,6 +12,14 @@ Prefer to build it yourself? See [Getting started](#getting-started).
 
 ## 📝 Changelog
 
+### v0.4.2 — 2026-12-28
+
+- **Wallets** — manage money across multiple wallets: Own Money (default), bank accounts, online wallets (GCash, Maya), cash, and budget envelopes (house budget, etc.)
+- Each transaction is assigned to a wallet; wallet balances are derived from transactions
+- New Wallets tab in the bottom navigation to list, create, and edit wallets
+- Wallet picker when adding or editing a transaction
+- Wallets are included in backups and follow per-account visibility on shared devices
+
 ### v0.4.1 — 2026-12-28
 
 - Fix GitHub Actions unit-test setup: `setup-android` no longer tries to install the removed `tools` package (which broke every CI run); installs `platform-tools`, `platforms;android-35`, and `build-tools;35.0.0` explicitly instead
@@ -58,7 +66,8 @@ Prefer to build it yourself? See [Getting started](#getting-started).
 - **Net worth** — starting cash + monthly balance + outstanding debts on one card
 - **Month navigation** — browse any past month; search and filter the transaction list
 - **Settings** — currency symbol (₱ / $ / none), dark & light theme, starting balance
-- **Backup & restore** — export the whole database (categories, transactions, debts, payments, recurring templates, settings) to JSON via the share sheet
+- **Wallets** — Own Money (default), bank accounts, online wallets (GCash, Maya), cash, and budget envelopes; each transaction is assigned to a wallet
+- **Backup & restore** — export the whole database (categories, transactions, wallets, debts, payments, recurring templates, settings) to JSON via the share sheet
 
 ## 🔒 Privacy
 

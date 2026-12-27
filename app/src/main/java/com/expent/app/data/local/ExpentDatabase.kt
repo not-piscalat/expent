@@ -9,11 +9,13 @@ import com.expent.app.data.local.dao.DebtDao
 import com.expent.app.data.local.dao.DebtPaymentDao
 import com.expent.app.data.local.dao.RecurringTemplateDao
 import com.expent.app.data.local.dao.TransactionDao
+import com.expent.app.data.local.dao.WalletDao
 import com.expent.app.data.local.entity.CategoryEntity
 import com.expent.app.data.local.entity.DebtEntity
 import com.expent.app.data.local.entity.DebtPaymentEntity
 import com.expent.app.data.local.entity.RecurringTemplateEntity
 import com.expent.app.data.local.entity.TransactionEntity
+import com.expent.app.data.local.entity.WalletEntity
 
 @Database(
     entities = [
@@ -21,9 +23,10 @@ import com.expent.app.data.local.entity.TransactionEntity
         CategoryEntity::class,
         DebtEntity::class,
         DebtPaymentEntity::class,
-        RecurringTemplateEntity::class
+        RecurringTemplateEntity::class,
+        WalletEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 abstract class ExpentDatabase : RoomDatabase() {
@@ -32,6 +35,7 @@ abstract class ExpentDatabase : RoomDatabase() {
     abstract fun debtDao(): DebtDao
     abstract fun debtPaymentDao(): DebtPaymentDao
     abstract fun recurringTemplateDao(): RecurringTemplateDao
+    abstract fun walletDao(): WalletDao
 }
 
 /** v1 -> v2: adds the optional monthly budget to categories. */
@@ -146,5 +150,49 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE categories ADD COLUMN ownerId TEXT")
         db.execSQL("ALTER TABLE recurring_templates ADD COLUMN ownerId TEXT")
+    }
+}
+
+/**
+ * v9 -> v10: wallets. Creates the wallets table, adds walletId to transactions
+ * (backfilled to a new default "Own Money" wallet), and inserts the default
+ * wallet so existing data keeps working.
+ */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `wallets` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `name` TEXT NOT NULL,
+                `type` TEXT NOT NULL,
+                `colorArgb` INTEGER NOT NULL,
+                `iconName` TEXT,
+                `currencyCode` TEXT NOT NULL DEFAULT 'PHP',
+                `isDefault` INTEGER NOT NULL DEFAULT 0,
+                `createdAt` INTEGER NOT NULL,
+                `ownerId` TEXT
+            )
+            """
+        )
+        db.execSQL("ALTER TABLE transactions ADD COLUMN walletId INTEGER")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_walletId ON transactions (walletId)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_wallets_ownerId ON wallets (ownerId)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_wallets_isDefault ON wallets (isDefault)")
+
+        // Insert the default "Own Money" wallet so existing transactions have
+        // a wallet to belong to. type='OWN', isDefault=1, name='Own Money'.
+        db.execSQL(
+            """
+            INSERT INTO wallets (name, type, colorArgb, currencyCode, isDefault, createdAt)
+            VALUES ('Own Money', 'OWN', -16711936, 'PHP', 1, 0)
+            """
+        )
+        // Backfill every transaction that lacks a wallet to the default wallet.
+        db.execSQL(
+            """
+            UPDATE transactions SET walletId = 1 WHERE walletId IS NULL
+            """
+        )
     }
 }

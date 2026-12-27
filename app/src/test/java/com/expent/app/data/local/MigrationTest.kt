@@ -9,9 +9,12 @@ import com.expent.app.data.local.entity.DebtStatus
 import com.expent.app.data.local.entity.DebtType
 import com.expent.app.data.local.entity.RecurringTemplateEntity
 import com.expent.app.data.local.entity.TransactionType
+import com.expent.app.data.local.entity.WalletEntity
+import com.expent.app.data.local.entity.WalletType
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -128,7 +131,7 @@ class MigrationTest {
         // Opening at the current version runs the migrations; Room validates the
         // resulting schema and throws if the SQL drifted from its expectations.
         val db = Room.databaseBuilder(context, ExpentDatabase::class.java, dbName)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
             .build()
 
         // A write proves the migrated database is fully writable.
@@ -187,6 +190,15 @@ class MigrationTest {
             // ownership too, unowned by default (defaults, legacy rows).
             assertEquals(null, db.categoryDao().getAll().single().ownerId)
             assertEquals(null, db.recurringTemplateDao().getAll().single().ownerId)
+
+            // v10: wallets exist, default "Own Money" wallet is inserted, and
+            // pre-existing transactions are backfilled to walletId = 1.
+            val wallets = db.walletDao().getAll()
+            assertEquals(1, wallets.size)
+            assertEquals("Own Money", wallets.single().name)
+            assertEquals(WalletType.OWN, wallets.single().type)
+            assertTrue(wallets.single().isDefault)
+            assertEquals(1L, db.transactionDao().getAll().single().walletId)
 
             // And a shared debt + payment round-trip through the new columns.
             val sharedId = db.debtDao().insert(

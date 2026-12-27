@@ -3,6 +3,7 @@ package com.expent.app
 import android.app.Application
 import com.expent.app.data.recurring.RecurringEngine
 import com.expent.app.data.repository.CategoryRepository
+import com.expent.app.data.repository.WalletRepository
 import com.expent.app.data.sync.DebtSyncer
 import com.google.firebase.FirebaseApp
 import com.google.firebase.crashlytics.FirebaseCrashlytics
@@ -18,6 +19,9 @@ class ExpentApplication : Application() {
 
     @Inject
     lateinit var categoryRepository: CategoryRepository
+
+    @Inject
+    lateinit var walletRepository: WalletRepository
 
     @Inject
     lateinit var recurringEngine: RecurringEngine
@@ -38,6 +42,7 @@ class ExpentApplication : Application() {
         debtSyncer.start()
         applicationScope.launch {
             categoryRepository.seedDefaultsIfEmpty()
+            walletRepository.seedDefaultIfEmpty()
             recurringEngine.applyDue()
         }
     }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +72,8 @@ import com.expent.app.ui.theme.ExpentTheme
 import com.expent.app.ui.theme.LocalCurrencySymbol
 import com.expent.app.ui.transactions.AddTransactionScreen
 import com.expent.app.ui.transactions.TransactionsScreen
+import com.expent.app.ui.wallets.AddEditWalletScreen
+import com.expent.app.ui.wallets.WalletsScreen
 import kotlinx.coroutines.flow.map
 
 private const val ADD_TRANSACTION_ROUTE = "add_transaction?transactionId={transactionId}"
@@ -81,6 +84,8 @@ private const val ADD_CATEGORY_ROUTE = "add_category?categoryId={categoryId}"
 private const val SETTINGS_ROUTE = "settings"
 private const val RECURRING_ROUTE = "recurring"
 private const val ADD_RECURRING_ROUTE = "add_recurring?templateId={templateId}"
+private const val WALLETS_ROUTE = "wallets"
+private const val ADD_EDIT_WALLET_ROUTE = "add_edit_wallet?walletId={walletId}"
 
 enum class ExpentDestination(
     val route: String,
@@ -89,7 +94,8 @@ enum class ExpentDestination(
 ) {
     HOME("home", R.string.nav_home, Icons.Filled.Home),
     TRANSACTIONS("transactions", R.string.nav_transactions, Icons.AutoMirrored.Filled.List),
-    DEBTS("debts", R.string.nav_debts, Icons.Filled.AccountCircle)
+    DEBTS("debts", R.string.nav_debts, Icons.Filled.AccountCircle),
+    WALLETS("wallets", R.string.nav_wallets, Icons.Filled.AccountBalanceWallet)
 }
 
 @Composable
@@ -195,6 +201,22 @@ fun ExpentApp(viewModel: SettingsViewModel = hiltViewModel()) {
                     onBack = { navController.popBackStack() },
                     onAddCategory = { navController.navigate("add_category") },
                     onEditCategory = { id -> navController.navigate("add_category?categoryId=$id") }
+                )
+            }
+            composable(WALLETS_ROUTE) {
+                WalletsScreen(
+                    onBack = { navController.popBackStack() },
+                    onAddWallet = { navController.navigate("add_edit_wallet") },
+                    onEditWallet = { id -> navController.navigate("add_edit_wallet?walletId=$id") }
+                )
+            }
+            composable(
+                route = ADD_EDIT_WALLET_ROUTE,
+                arguments = listOf(navArgument("walletId") { type = NavType.LongType; defaultValue = -1L })
+            ) {
+                AddEditWalletScreen(
+                    onCancel = { navController.popBackStack() },
+                    onDone = { navController.popBackStack() }
                 )
             }
             composable(

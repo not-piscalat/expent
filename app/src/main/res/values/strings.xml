@@ -180,6 +180,26 @@
     <string name="debt_saved">Debt saved</string>
     <string name="category_saved">Category saved</string>
 
+    <!-- Wallets -->
+    <string name="nav_wallets">Wallets</string>
+    <string name="wallets">Wallets</string>
+    <string name="add_wallet">Add wallet</string>
+    <string name="edit_wallet">Edit wallet</string>
+    <string name="wallet_name_label">Name</string>
+    <string name="wallet_type_label">Type</string>
+    <string name="wallet_type_own">Own money</string>
+    <string name="wallet_type_bank">Bank account</string>
+    <string name="wallet_type_online_wallet">Online wallet</string>
+    <string name="wallet_type_cash">Cash</string>
+    <string name="wallet_type_envelope">Budget envelope</string>
+    <string name="wallet_label">Wallet</string>
+    <string name="wallet_saved">Wallet saved</string>
+    <string name="deleted_wallet">Wallet deleted</string>
+    <string name="wallets_empty_title">No wallets</string>
+    <string name="wallets_empty_body">Tap the + button to create one.</string>
+    <string name="delete_wallet_title">Delete this wallet?</string>
+    <string name="delete_wallet_body">Transactions using it will be moved to Own Money. This action cannot be undone.</string>
+
     <!-- Shared -->
     <string name="back">Back</string>
     <string name="uncategorized">Uncategorized</string>
