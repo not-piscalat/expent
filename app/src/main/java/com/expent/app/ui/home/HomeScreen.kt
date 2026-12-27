@@ -15,12 +15,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,6 +45,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,6 +77,7 @@ import com.expent.app.core.InsightKind
 import com.expent.app.core.MonthlyForecast
 import com.expent.app.core.util.DateUtil
 import com.expent.app.data.local.entity.TransactionType
+import com.expent.app.data.local.entity.WalletEntity
 import java.time.LocalDate
 import java.time.ZoneId
 import com.expent.app.ui.components.AnimatedMoneyText
@@ -97,6 +101,8 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val wallets by viewModel.wallets.collectAsStateWithLifecycle()
+    val selectedWalletId by viewModel.selectedWallet.collectAsStateWithLifecycle()
 
     // The stat pages: swipe sideways between them; never scroll for a number.
     val pages = buildList {
@@ -150,6 +156,9 @@ fun HomeScreen(
                     HomePageCard(
                         page = pages[page],
                         state = state,
+                        wallets = wallets,
+                        selectedWalletId = selectedWalletId,
+                        onWalletSelected = { viewModel.selectWallet(it) },
                         onOpenTransaction = onOpenTransaction,
                         onDismiss = viewModel::dismissInsight,
                         modifier = Modifier
@@ -208,6 +217,9 @@ private enum class HomePage { BALANCE, SPENDING, DAILY_SPENDING, FORECAST, NET_W
 private fun HomePageCard(
     page: HomePage,
     state: HomeUiState,
+    wallets: List<WalletEntity>,
+    selectedWalletId: Long?,
+    onWalletSelected: (Long?) -> Unit,
     onOpenTransaction: (Long) -> Unit,
     onDismiss: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -215,7 +227,24 @@ private fun HomePageCard(
     when (page) {
         HomePage.BALANCE -> BalanceCard(state, modifier)
         HomePage.SPENDING -> SpendingCard(state, modifier)
-        HomePage.DAILY_SPENDING -> DailySpendingCard(state, modifier)
+        HomePage.DAILY_SPENDING -> Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.home_daily_spending_title),
+                style = TitleStrong,
+                modifier = Modifier.fillMaxWidth()
+            )
+            WalletSelector(
+                wallets = wallets,
+                selectedWalletId = selectedWalletId,
+                onWalletSelected = onWalletSelected
+            )
+            DailySpendingCard(state, modifier = Modifier.fillMaxWidth())
+        }
         HomePage.FORECAST -> ForecastCard(state.forecast, state.forecastAccuracy, modifier)
         HomePage.NET_WORTH -> NetWorthCard(state, modifier)
         HomePage.INSIGHTS -> InsightsCard(state.insights, onOpenTransaction, onDismiss, modifier)
@@ -583,6 +612,45 @@ private fun DailySpendingCard(state: HomeUiState, modifier: Modifier = Modifier)
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Lets the user pick which wallet the daily spending chart shows (null = all wallets). */
+@Composable
+private fun WalletSelector(
+    wallets: List<WalletEntity>,
+    selectedWalletId: Long?,
+    onWalletSelected: (Long?) -> Unit
+) {
+    if (wallets.isEmpty()) return
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(R.string.wallet_label),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.weight(1f)
+        )
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            // "All wallets" option
+            SegmentedButton(
+                selected = selectedWalletId == null,
+                onClick = { onWalletSelected(null) },
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = wallets.size + 1),
+                label = { Text(stringResource(R.string.wallet_all)) }
+            )
+            wallets.forEachIndexed { index, wallet ->
+                SegmentedButton(
+                    selected = selectedWalletId == wallet.id,
+                    onClick = { onWalletSelected(wallet.id) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index + 1, count = wallets.size + 1),
+                    label = { Text(wallet.name) }
+                )
             }
         }
     }

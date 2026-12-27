@@ -66,6 +66,25 @@ interface TransactionDao {
         endExclusive: Long
     ): Flow<List<TransactionWithCategory>>
 
+    @Query(
+        """
+        SELECT t.*,
+               c.name AS categoryName, c.iconName AS categoryIconName, c.colorArgb AS categoryColorArgb,
+               w.name AS walletName, w.colorArgb AS walletColorArgb
+        FROM transactions t
+        LEFT JOIN categories c ON c.id = t.categoryId
+        LEFT JOIN wallets w ON w.id = t.walletId
+        WHERE t.walletId = :walletId
+          AND t.timestamp >= :startInclusive AND t.timestamp < :endExclusive
+        ORDER BY t.timestamp DESC
+        """
+    )
+    fun observeBetweenWithCategoryByWallet(
+        walletId: Long,
+        startInclusive: Long,
+        endExclusive: Long
+    ): Flow<List<TransactionWithCategory>>
+
     @Query("SELECT * FROM transactions")
     suspend fun getAll(): List<TransactionEntity>
 

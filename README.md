@@ -19,7 +19,7 @@ Prefer to build it yourself? See [Getting started](#getting-started).
 - New Wallets tab in the bottom navigation to list, create, and edit wallets
 - Wallet picker when adding or editing a transaction
 - Wallets are included in backups and follow per-account visibility on shared devices
-- **Daily spending chart** — new Home page shows a bar graph of how much you spent each day of the month
+- **Daily spending chart** — new Home page shows a bar graph of how much you spent each day of the month, scoped to a selected wallet (Own Money, bank, GCash, Maya, cash, envelope) or all wallets
 
 ### v0.4.1 — 2026-12-28
 
@@ -68,7 +68,7 @@ Prefer to build it yourself? See [Getting started](#getting-started).
 - **Month navigation** — browse any past month; search and filter the transaction list
 - **Settings** — currency symbol (₱ / $ / none), dark & light theme, starting balance
 - **Wallets** — Own Money (default), bank accounts, online wallets (GCash, Maya), cash, and budget envelopes; each transaction is assigned to a wallet
-- **Daily spending chart** — bar graph of your spending for each day of the month on the Home screen
+- **Daily spending chart** — bar graph of your spending for each day of the month on the Home screen, scoped per wallet
 - **Backup & restore** — export the whole database (categories, transactions, wallets, debts, payments, recurring templates, settings) to JSON via the share sheet
 
 ## 🔒 Privacy

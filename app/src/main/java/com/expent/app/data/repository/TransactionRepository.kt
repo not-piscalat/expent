@@ -40,4 +40,18 @@ class TransactionRepository @Inject constructor(
         accountScope.observeVisibleList(
             dao.observeBetweenWithCategory(startInclusive, endExclusive)
         ) { item, uid -> item.transaction.visibleTo(uid) }
+
+    /** Transactions for one wallet in a date range; null walletId shows all wallets. */
+    fun observeBetweenWithCategory(
+        walletId: Long?,
+        startInclusive: Long,
+        endExclusive: Long
+    ): Flow<List<TransactionWithCategory>> =
+        accountScope.observeVisibleList(
+            if (walletId == null) {
+                dao.observeBetweenWithCategory(startInclusive, endExclusive)
+            } else {
+                dao.observeBetweenWithCategoryByWallet(walletId, startInclusive, endExclusive)
+            }
+        ) { item, uid -> item.transaction.visibleTo(uid) }
 }

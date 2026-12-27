@@ -27,14 +27,18 @@ import com.expent.app.data.repository.DebtRepository
 import com.expent.app.data.repository.RecurringRepository
 import com.expent.app.data.repository.SettingsRepository
 import com.expent.app.data.repository.TransactionRepository
+import com.expent.app.data.repository.WalletRepository
+import com.expent.app.data.local.entity.WalletEntity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -60,7 +64,10 @@ data class HomeUiState(
     /** Explainable flags (unusual spend, duplicates, missed recurring). */
     val insights: List<Insight> = emptyList(),
     val monthLabel: String = "",
-    val isCurrentMonth: Boolean = true
+    val isCurrentMonth: Boolean = true,
+    /** All wallets for the selector; null selectedWalletId means all wallets. */
+    val wallets: List<WalletEntity> = emptyList(),
+    val selectedWalletId: Long? = null
 ) {
     val balanceCents: Long get() = incomeCents - expenseCents
     val netWorthCents: Long get() = startingBalanceCents + balanceCents + debtPosition.netCents
@@ -72,22 +79,39 @@ class HomeViewModel @Inject constructor(
     categoryRepository: CategoryRepository,
     debtRepository: DebtRepository,
     private val settingsRepository: SettingsRepository,
-    recurringRepository: RecurringRepository
+    recurringRepository: RecurringRepository,
+    private val walletRepository: WalletRepository
 ) : ViewModel() {
 
     private val monthFormatter = DateTimeFormatter.ofPattern("MMM yyyy")
     private val currentMonth: LocalDate get() = LocalDate.now().withDayOfMonth(1)
 
     private val selectedMonth = MutableStateFlow(currentMonth)
+    /** null means all wallets; any Long value scopes to that wallet. */
+    private val selectedWalletId = MutableStateFlow<Long?>(null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val monthTransactions: Flow<List<TransactionWithCategory>> = selectedMonth
-        .flatMapLatest { month ->
-            transactionRepository.observeBetweenWithCategory(
-                startInclusive = monthStartMillis(month),
-                endExclusive = monthEndMillis(month)
-            )
-        }
+    private val monthTransactions: Flow<List<TransactionWithCategory>> = combine(
+        selectedMonth, selectedWalletId
+    ) { month, walletId ->
+        Pair(month, walletId)
+    }
+    .flatMapLatest { (month, walletId) ->
+        transactionRepository.observeBetweenWithCategory(
+            walletId = walletId,
+            startInclusive = monthStartMillis(month),
+            endExclusive = monthEndMillis(month)
+        )
+    }
+
+    /** All wallets visible to the signed-in user, for the wallet selector. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val wallets: StateFlow<List<WalletEntity>> = walletRepository.observeAllWithBalance()
+        .map { it.map { it.wallet } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The currently selected wallet for the daily spending chart; null = all wallets. */
+    val selectedWallet: StateFlow<Long?> = selectedWalletId.asStateFlow()
 
     private val categories: Flow<List<CategoryEntity>> = categoryRepository.observeAll()
 
@@ -127,8 +151,10 @@ class HomeViewModel @Inject constructor(
         combine(startingBalance, templates, recentTransactions) { sb, tpl, recent ->
             ForecastContext(sb, tpl, recent)
         },
+        wallets,
+        selectedWallet,
         dismissedInsights
-    ) { ctx, forecastCtx, dismissed ->
+    ) { ctx, forecastCtx, walletsList, selectedWallet, dismissed ->
         val budgets = ctx.categories.associate { it.id to it.budgetCents }
         val spending = ctx.transactions.spendingByCategory().withBudgets(budgets)
         val isCurrentMonth = ctx.month == currentMonth
@@ -169,7 +195,9 @@ class HomeViewModel @Inject constructor(
             insights = insights(forecastCtx.recentTransactions, forecastCtx.templates, today)
                 .filter { it.dismissKey !in dismissed },
             monthLabel = ctx.month.format(monthFormatter),
-            isCurrentMonth = isCurrentMonth
+            isCurrentMonth = isCurrentMonth,
+            wallets = walletsList,
+            selectedWalletId = selectedWallet
         )
     }.stateIn(
         scope = viewModelScope,
@@ -186,6 +214,11 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.dismissInsight(key)
         }
+    }
+
+    /** Selects a wallet for the daily spending chart; null shows all wallets. */
+    fun selectWallet(walletId: Long?) {
+        selectedWalletId.value = walletId
     }
 
     /** Moves forward one month but never beyond the current month. */
