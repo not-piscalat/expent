@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -33,14 +34,13 @@ import org.robolectric.annotation.Config
 class FakeDebtRemoteStore : DebtRemoteStore {
 
     data class UpsertedPayment(
-        val payment: DebtPaymentEntity,
-        val debtRemoteId: String,
+        val payment: RemotePayment,
         val participants: List<String>
     )
 
     val debts = MutableStateFlow<List<RemoteDebt>>(emptyList())
     val payments = MutableStateFlow<List<RemotePayment>>(emptyList())
-    val upsertedDebts = mutableListOf<DebtEntity>()
+    val upsertedDebts = mutableListOf<RemoteDebt>()
     val upsertedPayments = mutableListOf<UpsertedPayment>()
     val joined = mutableListOf<Pair<String, String>>()
     var debtEmissions = 0
@@ -49,7 +49,11 @@ class FakeDebtRemoteStore : DebtRemoteStore {
     override fun observeMyDebts(uid: String): Flow<List<RemoteDebt>> =
         debts.map { list -> list.filter { uid in it.participants } }.onEach { debtEmissions++ }
 
-    override fun observeMyPayments(uid: String): Flow<List<RemotePayment>> = payments
+    override fun observeMyPayments(uid: String): Flow<List<RemotePayment>> =
+        combine(debts, payments) { allDebts, allPayments ->
+            val visibleDebtIds = allDebts.filter { uid in it.participants }.map { it.docId }.toSet()
+            allPayments.filter { it.debtDocId in visibleDebtIds }
+        }
 
     override suspend fun findByShareCode(code: String): RemoteDebt? =
         debts.value.firstOrNull { it.shareCode == code }
@@ -65,12 +69,12 @@ class FakeDebtRemoteStore : DebtRemoteStore {
         }
     }
 
-    override suspend fun upsertDebt(debt: DebtEntity) {
+    override suspend fun upsertDebt(debt: RemoteDebt) {
         upsertedDebts += debt
     }
 
-    override suspend fun upsertPayment(payment: DebtPaymentEntity, debtRemoteId: String, participants: List<String>) {
-        upsertedPayments += UpsertedPayment(payment, debtRemoteId, participants)
+    override suspend fun upsertPayment(payment: RemotePayment, participants: List<String>) {
+        upsertedPayments += UpsertedPayment(payment, participants)
     }
 }
 
@@ -172,7 +176,7 @@ class DebtSyncerTest {
         syncer.start()
         uidFlow.value = "uid-1"
 
-        await { fakeStore.upsertedDebts.any { it.remoteId == "doc-1" } }
+        await { fakeStore.upsertedDebts.any { it.docId == "doc-1" } }
         assertEquals(100L, fakeStore.upsertedDebts.single().updatedAt)
 
         val current = debtDao.getByRemoteId("doc-1")!!
@@ -244,9 +248,9 @@ class DebtSyncerTest {
         syncer.start()
         uidFlow.value = "uid-1"
 
-        await { fakeStore.upsertedPayments.any { it.payment.remoteId == "pay-1" } }
+        await { fakeStore.upsertedPayments.any { it.payment.docId == "pay-1" } }
         val pushed = fakeStore.upsertedPayments.single()
-        assertEquals("doc-1", pushed.debtRemoteId)
+        assertEquals("doc-1", pushed.payment.debtDocId)
         assertEquals(listOf("uid-1", "uid-2"), pushed.participants)
     }
 
@@ -255,7 +259,7 @@ class DebtSyncerTest {
         debtDao.insert(localDebt(remoteId = "doc-1", updatedAt = 100))
         syncer.start()
         uidFlow.value = "uid-1"
-        await { fakeStore.upsertedDebts.any { it.remoteId == "doc-1" } }
+        await { fakeStore.upsertedDebts.any { it.docId == "doc-1" } }
 
         val current = debtDao.getByRemoteId("doc-1")!!
         val now = System.currentTimeMillis()
@@ -326,27 +330,19 @@ class DebtSyncerTest {
     }
 
     @Test
-    fun `removes a debt locally when it disappears from the remote snapshot`() = runBlocking {
+    fun `an empty remote snapshot does not wipe locally cached shared rows`() = runBlocking {
         syncer.start()
         uidFlow.value = "uid-1"
         fakeStore.debts.value = listOf(remoteDebt("doc-1", "uid-1", updatedAt = 100))
-        await { debtDao.getByRemoteId("doc-1") != null }
+        fakeStore.payments.value = listOf(remotePayment("pay-1", "doc-1"))
+        await { debtDao.getByRemoteId("doc-1") != null && paymentDao.getByRemoteId("pay-1") != null }
 
         fakeStore.debts.value = emptyList()
-        await { debtDao.getByRemoteId("doc-1") == null }
-    }
-
-    @Test
-    fun `removes a payment locally when it disappears from the remote snapshot`() = runBlocking {
-        syncer.start()
-        uidFlow.value = "uid-1"
-        fakeStore.debts.value = listOf(remoteDebt("doc-1", "uid-1", updatedAt = 100))
-        await { debtDao.getByRemoteId("doc-1") != null }
-        fakeStore.payments.value = listOf(remotePayment("pay-1", "doc-1"))
-        await { paymentDao.getByRemoteId("pay-1") != null }
-
         fakeStore.payments.value = emptyList()
-        await { paymentDao.getByRemoteId("pay-1") == null }
+        Thread.sleep(300)
+
+        assertTrue(debtDao.getByRemoteId("doc-1") != null)
+        assertTrue(paymentDao.getByRemoteId("pay-1") != null)
     }
 
     // ------------------------------------------------------------ helpers

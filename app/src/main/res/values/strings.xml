@@ -113,6 +113,7 @@
     <string name="edit_debt">Edit debt</string>
     <string name="delete_debt_title">Delete this debt?</string>
     <string name="delete_debt_body">This removes the debt and its payment history. This action cannot be undone.</string>
+    <string name="delete_payment_confirm_body">Delete this payment of %1$s?</string>
     <string name="debt_detail_title">Debt</string>
     <string name="record_payment">Record payment</string>
     <string name="payments">Payments</string>
@@ -174,6 +175,10 @@
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="ok">OK</string>
+    <string name="transaction_saved">Transaction saved</string>
+    <string name="recurring_saved">Recurring saved</string>
+    <string name="debt_saved">Debt saved</string>
+    <string name="category_saved">Category saved</string>
 
     <!-- Shared -->
     <string name="back">Back</string>

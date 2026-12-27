@@ -19,11 +19,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.expent.app.R
 import com.expent.app.core.util.DateUtil
-import com.expent.app.core.util.MoneyUtil
 import com.expent.app.data.local.dao.TransactionWithCategory
 import com.expent.app.data.local.entity.TransactionType
 import com.expent.app.ui.theme.LocalCurrencySymbol
 import com.expent.app.ui.theme.MoneyMedium
+import com.expent.app.ui.theme.formatMoney
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -47,7 +47,7 @@ fun TransactionRow(
 
     val isExpense = transaction.type == TransactionType.EXPENSE
     val amountText = (if (isExpense) "-" else "+") +
-        MoneyUtil.format(transaction.amountCents, symbol = LocalCurrencySymbol.current)
+        formatMoney(transaction.amountCents)
 
     ListItem(
         headlineContent = { Text(title) },

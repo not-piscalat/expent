@@ -50,7 +50,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expent.app.R
 import com.expent.app.core.ShareCode
-import com.expent.app.core.util.MoneyUtil
 import com.expent.app.data.auth.AuthUser
 import com.expent.app.data.auth.GoogleSignIn
 import com.expent.app.ui.components.BrandMark
@@ -60,6 +59,7 @@ import com.expent.app.ui.components.ExpentFab
 import com.expent.app.ui.components.LedgerCard
 import com.expent.app.ui.theme.LocalCurrencySymbol
 import kotlinx.coroutines.launch
+import com.expent.app.ui.theme.formatMoney
 
 @Composable
 fun DebtsScreen(
@@ -228,10 +228,7 @@ private fun JoinDebtDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = MoneyUtil.format(
-                                state.preview.amountCents,
-                                symbol = LocalCurrencySymbol.current
-                            ),
+                            text = formatMoney(state.preview.amountCents),
                             style = MaterialTheme.typography.displaySmall
                         )
                     }

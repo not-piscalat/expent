@@ -2,6 +2,7 @@ package com.expent.app.core
 
 import com.expent.app.data.local.entity.CategoryEntity
 import com.expent.app.data.local.entity.RecurringTemplateEntity
+import com.expent.app.data.local.entity.TransactionEntity
 
 /**
  * Per-account visibility for owner-stamped rows on a shared device:
@@ -16,3 +17,5 @@ fun visibleToOwner(ownerId: String?, myUid: String?): Boolean =
 fun CategoryEntity.visibleTo(myUid: String?): Boolean = visibleToOwner(ownerId, myUid)
 
 fun RecurringTemplateEntity.visibleTo(myUid: String?): Boolean = visibleToOwner(ownerId, myUid)
+
+fun TransactionEntity.visibleTo(myUid: String?): Boolean = visibleToOwner(ownerId, myUid)

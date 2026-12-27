@@ -45,9 +45,6 @@ interface DebtPaymentDao {
     @Query("SELECT * FROM debt_payments WHERE remoteId IS NOT NULL")
     fun observeSynced(): Flow<List<DebtPaymentEntity>>
 
-    @Query("DELETE FROM debt_payments WHERE remoteId = :remoteId")
-    suspend fun deleteByRemoteId(remoteId: String)
-
     @Query("DELETE FROM debt_payments")
     suspend fun clearAll()
 }

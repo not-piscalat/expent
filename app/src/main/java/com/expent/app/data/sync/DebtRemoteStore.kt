@@ -1,7 +1,5 @@
 package com.expent.app.data.sync
 
-import com.expent.app.data.local.entity.DebtEntity
-import com.expent.app.data.local.entity.DebtPaymentEntity
 import com.expent.app.data.local.entity.DebtStatus
 import com.expent.app.data.local.entity.DebtType
 import com.google.android.gms.tasks.Task
@@ -79,13 +77,13 @@ interface DebtRemoteStore {
     suspend fun joinDebt(docId: String, uid: String)
 
     /** Creates or overwrites the Firestore doc for a shared debt (server timestamp). */
-    suspend fun upsertDebt(debt: DebtEntity)
+    suspend fun upsertDebt(debt: RemoteDebt)
 
     /** Creates or overwrites the Firestore doc for a shared payment (server timestamp).
      *  [participants] are the parent debt's participants, copied onto the payment doc so
      *  security rules can authorize reads without a parent lookup (rules with get()
      *  cannot guard queries). */
-    suspend fun upsertPayment(payment: DebtPaymentEntity, debtRemoteId: String, participants: List<String>)
+    suspend fun upsertPayment(payment: RemotePayment, participants: List<String>)
 }
 
 @Singleton
@@ -123,15 +121,13 @@ class FirestoreDebtStore @Inject constructor() : DebtRemoteStore {
         awaitClose { registration.remove() }
     }
 
-    override suspend fun upsertDebt(debt: DebtEntity) {
-        val remoteId = requireNotNull(debt.remoteId) { "Cannot push a debt without a remoteId" }
-        db.collection(COLLECTION_DEBTS).document(remoteId).set(debt.toRemoteMap()).await()
+    override suspend fun upsertDebt(debt: RemoteDebt) {
+        db.collection(COLLECTION_DEBTS).document(debt.docId).set(debt.toRemoteMap()).await()
     }
 
-    override suspend fun upsertPayment(payment: DebtPaymentEntity, debtRemoteId: String, participants: List<String>) {
-        val remoteId = requireNotNull(payment.remoteId) { "Cannot push a payment without a remoteId" }
-        db.collection(COLLECTION_PAYMENTS).document(remoteId)
-            .set(payment.toRemoteMap(debtRemoteId, participants)).await()
+    override suspend fun upsertPayment(payment: RemotePayment, participants: List<String>) {
+        db.collection(COLLECTION_PAYMENTS).document(payment.docId)
+            .set(payment.toRemoteMap(participants)).await()
     }
 
     override suspend fun findByShareCode(code: String): RemoteDebt? {
@@ -202,9 +198,9 @@ private fun com.google.firebase.firestore.DocumentSnapshot.toRemotePayment(): Re
     )
 }
 
-/** Remote form of a local shared debt, ready to write with a fresh server timestamp. */
-internal fun DebtEntity.toRemoteMap(): Map<String, Any?> = mapOf(
-    "participants" to listOfNotNull(creatorId, otherParticipantId),
+/** Remote form of a shared debt, ready to write with a fresh server timestamp. */
+internal fun RemoteDebt.toRemoteMap(): Map<String, Any?> = mapOf(
+    "participants" to participants,
     "creatorId" to creatorId,
     "title" to title,
     "personName" to personName,
@@ -219,9 +215,9 @@ internal fun DebtEntity.toRemoteMap(): Map<String, Any?> = mapOf(
     "shareCode" to shareCode
 )
 
-/** Remote form of a local shared payment, ready to write with a fresh server timestamp. */
-internal fun DebtPaymentEntity.toRemoteMap(debtRemoteId: String, participants: List<String>): Map<String, Any?> = mapOf(
-    "debtId" to debtRemoteId,
+/** Remote form of a shared payment, ready to write with a fresh server timestamp. */
+internal fun RemotePayment.toRemoteMap(participants: List<String>): Map<String, Any?> = mapOf(
+    "debtId" to debtDocId,
     "participants" to participants,
     "payerId" to payerId,
     "amountCents" to amountCents,

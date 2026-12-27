@@ -3,20 +3,17 @@ package com.expent.app.ui.debts
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.expent.app.core.ShareCode
-import com.expent.app.data.auth.AuthRepository
 import com.expent.app.data.local.dao.DebtWithPaid
 import com.expent.app.data.local.entity.DebtPaymentEntity
 import com.expent.app.data.repository.DebtRepository
+import com.expent.app.data.repository.ShareDebtResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.UUID
 import javax.inject.Inject
 
 /** Where the share dialog stands: idle, generating, ready with a code, or failed. */
@@ -30,7 +27,6 @@ sealed interface ShareState {
 @HiltViewModel
 class DebtDetailViewModel @Inject constructor(
     private val debtRepository: DebtRepository,
-    private val authRepository: AuthRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -45,44 +41,16 @@ class DebtDetailViewModel @Inject constructor(
     private val _shareState = MutableStateFlow<ShareState>(ShareState.Idle)
     val shareState: StateFlow<ShareState> = _shareState.asStateFlow()
 
-    /**
-     * Shares this debt by generating (or reusing) a 6-character code. A
-     * local-only debt is first stamped with a Firestore doc ID and the signed-in
-     * user as creator — the sync engine then pushes the doc, code included.
-     */
+    /** Shares this debt via [DebtRepository], which owns its sync identity. */
     fun shareDebt() {
         viewModelScope.launch {
             _shareState.value = ShareState.Sharing
             _shareState.value = try {
-                val uid = authRepository.authState.first()?.uid
-                    ?: return@launch
-                val debt = debtRepository.observeById(debtId).first()
-                    ?: return@launch
-                val code = debt.shareCode
-                    ?: ShareCode.generateUnique(debtRepository.getAllShareCodes())
-                if (debt.remoteId == null) {
-                    // First share: give the debt its remote identity so the
-                    // syncer pushes it (participants = just the creator until
-                    // someone joins with the code).
-                    debtRepository.updateDebt(
-                        debt.copy(
-                            remoteId = UUID.randomUUID().toString(),
-                            creatorId = uid,
-                            otherParticipantId = null,
-                            shareCode = code,
-                            updatedAt = System.currentTimeMillis()
-                        )
-                    )
-                } else if (debt.shareCode == null) {
-                    // Already shared via the old dev hook but code-less: mint one.
-                    debtRepository.updateDebt(
-                        debt.copy(
-                            shareCode = code,
-                            updatedAt = System.currentTimeMillis()
-                        )
-                    )
+                when (val result = debtRepository.shareDebt(debtId)) {
+                    is ShareDebtResult.Ready -> ShareState.Ready(result.code, result.title)
+                    ShareDebtResult.NotSignedIn -> ShareState.Idle
+                    ShareDebtResult.NotFound -> ShareState.Error("Debt not found")
                 }
-                ShareState.Ready(code, debt.title)
             } catch (e: Exception) {
                 ShareState.Error(e.message ?: "Sharing failed")
             }

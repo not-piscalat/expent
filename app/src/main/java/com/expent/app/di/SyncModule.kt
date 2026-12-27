@@ -36,5 +36,10 @@ abstract class SyncModule {
         @Singleton
         fun provideUserUidFlow(authRepository: AuthRepository): Flow<String?> =
             authRepository.authState.map { it?.uid }
+
+        /** Injectable clock for sync timestamps, so repository rules are testable. */
+        @Provides
+        @Singleton
+        fun provideClock(): () -> Long = { System.currentTimeMillis() }
     }
 }

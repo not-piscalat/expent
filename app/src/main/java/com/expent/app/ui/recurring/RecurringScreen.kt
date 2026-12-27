@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -21,20 +20,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -44,11 +35,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expent.app.R
 import com.expent.app.core.RecurringFrequency
-import com.expent.app.core.util.MoneyUtil
 import com.expent.app.data.local.entity.RecurringTemplateEntity
 import com.expent.app.data.local.entity.TransactionType
 import com.expent.app.ui.components.EmptyState
 import com.expent.app.ui.components.ExpentFab
+import com.expent.app.ui.components.UndoDeleteConfirmDialog
+import com.expent.app.ui.components.rememberUndoDelete
 import com.expent.app.ui.theme.LocalCurrencySymbol
 import com.expent.app.ui.theme.MoneyMedium
 import java.time.DayOfWeek
@@ -56,6 +48,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import com.expent.app.ui.theme.formatMoney
 
 private val dueFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
@@ -68,27 +61,16 @@ fun RecurringScreen(
     viewModel: RecurringViewModel = hiltViewModel()
 ) {
     val templates by viewModel.templates.collectAsStateWithLifecycle()
-    var pendingDelete by remember { mutableStateOf<RecurringTemplateEntity?>(null) }
-    var deleteWithUndo by remember { mutableStateOf<RecurringTemplateEntity?>(null) }
-    val snackbarHostState = remember { SnackbarHostState() }
     val deletedMessage = stringResource(R.string.deleted_recurring)
     val undoLabel = stringResource(R.string.undo)
-
-    LaunchedEffect(deleteWithUndo) {
-        val template = deleteWithUndo ?: return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
-            message = deletedMessage,
-            actionLabel = undoLabel,
-            duration = SnackbarDuration.Long
-        )
-        if (result != SnackbarResult.ActionPerformed) {
-            viewModel.delete(template)
-        }
-        deleteWithUndo = null
-    }
+    val undoDelete = rememberUndoDelete<RecurringTemplateEntity>(
+        deletedMessage = deletedMessage,
+        undoLabel = undoLabel,
+        onCommit = { viewModel.delete(it) }
+    )
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(undoDelete.snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.recurring)) },
@@ -136,7 +118,7 @@ fun RecurringScreen(
                             supportingContent = {
                                 Column {
                                     Text(
-                                        text = MoneyUtil.format(template.amountCents, symbol = LocalCurrencySymbol.current) +
+                                        text = formatMoney(template.amountCents) +
                                             if (template.type == TransactionType.INCOME) " · " + stringResource(R.string.income)
                                             else " · " + stringResource(R.string.expense),
                                         style = MoneyMedium
@@ -160,7 +142,7 @@ fun RecurringScreen(
                                         checked = template.isActive,
                                         onCheckedChange = { viewModel.setActive(template, it) }
                                     )
-                                    IconButton(onClick = { pendingDelete = template }) {
+                                    IconButton(onClick = { undoDelete.requestDelete(template) }) {
                                         Icon(
                                             imageVector = Icons.Filled.Delete,
                                             contentDescription = stringResource(R.string.delete),
@@ -183,26 +165,13 @@ fun RecurringScreen(
         }
     }
 
-    pendingDelete?.let { template ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(stringResource(R.string.delete_recurring_title)) },
-            text = { Text(stringResource(R.string.delete_recurring_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleteWithUndo = template
-                    pendingDelete = null
-                }) {
-                    Text(stringResource(R.string.delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
-    }
+    UndoDeleteConfirmDialog(
+        state = undoDelete,
+        title = stringResource(R.string.delete_recurring_title),
+        body = stringResource(R.string.delete_recurring_body),
+        deleteLabel = stringResource(R.string.delete),
+        cancelLabel = stringResource(R.string.cancel)
+    )
 }
 
 @Composable

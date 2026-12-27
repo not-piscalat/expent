@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -13,6 +14,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,6 +29,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -55,16 +60,21 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddTransactionScreen(
+    onCancel: () -> Unit,
     onDone: () -> Unit,
     onManageCategories: () -> Unit,
     viewModel: AddTransactionViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val isSaving by viewModel.isSaving.collectAsStateWithLifecycle(false)
     val scope = rememberCoroutineScope()
     var showDatePicker by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val savedMessage = stringResource(R.string.transaction_saved)
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -75,13 +85,14 @@ fun AddTransactionScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onDone) {
+                    IconButton(onClick = onCancel, enabled = !isSaving) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.back)
                         )
                     }
-                }
+                },
+                actions = {}
             )
         }
     ) { innerPadding ->
@@ -115,7 +126,8 @@ fun AddTransactionScreen(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 textStyle = MoneyInput,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isSaving
             )
 
             Row(
@@ -127,11 +139,11 @@ fun AddTransactionScreen(
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = onManageCategories) {
+                TextButton(onClick = onManageCategories, enabled = !isSaving) {
                     Text(stringResource(R.string.manage))
                 }
             }
-            val effectiveCategoryId = state.selectedCategoryId ?: categories.firstOrNull()?.id
+            val effectiveCategoryId = state.selectedCategoryId
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(categories, key = { it.id }) { category ->
                     FilterChip(
@@ -144,14 +156,16 @@ fun AddTransactionScreen(
                                 contentDescription = null,
                                 tint = Color(category.colorArgb)
                             )
-                        }
+                        },
+                        enabled = !isSaving
                     )
                 }
             }
 
             OutlinedButton(
                 onClick = { showDatePicker = true },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isSaving
             ) {
                 Text(stringResource(R.string.date_label) + ": " + DateUtil.format(state.dateMillis))
             }
@@ -161,7 +175,8 @@ fun AddTransactionScreen(
                 onValueChange = viewModel::updateNote,
                 label = { Text(stringResource(R.string.note_label)) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isSaving
             )
 
             if (state.suggestions.isNotEmpty()) {
@@ -175,7 +190,8 @@ fun AddTransactionScreen(
                         FilterChip(
                             selected = effectiveCategoryId == suggestion.category.id,
                             onClick = { viewModel.selectCategory(suggestion.category.id) },
-                            label = { Text(suggestion.category.name) }
+                            label = { Text(suggestion.category.name) },
+                            enabled = !isSaving
                         )
                     }
                 }
@@ -184,14 +200,21 @@ fun AddTransactionScreen(
             Button(
                 onClick = {
                     scope.launch {
-                        viewModel.save()
-                        onDone()
+                        val saved = viewModel.save()
+                        if (saved) {
+                            snackbarHostState.showSnackbar(savedMessage)
+                            onDone()
+                        }
                     }
                 },
-                enabled = state.canSave,
+                enabled = state.canSave && !isSaving,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(stringResource(R.string.save))
+                if (isSaving) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp))
+                } else {
+                    Text(stringResource(R.string.save))
+                }
             }
         }
     }

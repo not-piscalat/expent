@@ -18,6 +18,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -52,6 +53,8 @@ class AddTransactionViewModel @Inject constructor(
     private val selectedCategoryId = MutableStateFlow<Long?>(null)
     private val dateMillis = MutableStateFlow(System.currentTimeMillis())
     private val note = MutableStateFlow("")
+    private val _isSaving = MutableStateFlow(false)
+    val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
 
     /** Categories matching the currently selected type, so the picker stays in sync. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -132,30 +135,36 @@ class AddTransactionViewModel @Inject constructor(
         note.value = text
     }
 
-    suspend fun save() {
-        val cents = MoneyUtil.parse(amountInput.value) ?: return
-        val categoryId = selectedCategoryId.value ?: categories.value.firstOrNull()?.id
-        if (editing) {
-            val current = transactionRepository.observeById(transactionId).first() ?: return
-            transactionRepository.update(
-                current.copy(
-                    amountCents = cents,
-                    type = type.value,
-                    categoryId = categoryId,
-                    note = note.value.trim().ifEmpty { null },
-                    timestamp = dateMillis.value
+    suspend fun save(): Boolean {
+        _isSaving.value = true
+        try {
+            val cents = MoneyUtil.parse(amountInput.value) ?: return false
+            val categoryId = selectedCategoryId.value ?: categories.value.firstOrNull()?.id
+            if (editing) {
+                val current = transactionRepository.observeById(transactionId).first() ?: return false
+                transactionRepository.update(
+                    current.copy(
+                        amountCents = cents,
+                        type = type.value,
+                        categoryId = categoryId,
+                        note = note.value.trim().ifEmpty { null },
+                        timestamp = dateMillis.value
+                    )
                 )
-            )
-        } else {
-            transactionRepository.add(
-                TransactionEntity(
-                    amountCents = cents,
-                    type = type.value,
-                    categoryId = categoryId,
-                    note = note.value.trim().ifEmpty { null },
-                    timestamp = dateMillis.value
+            } else {
+                transactionRepository.add(
+                    TransactionEntity(
+                        amountCents = cents,
+                        type = type.value,
+                        categoryId = categoryId,
+                        note = note.value.trim().ifEmpty { null },
+                        timestamp = dateMillis.value
+                    )
                 )
-            )
+            }
+            return true
+        } finally {
+            _isSaving.value = false
         }
     }
 }

@@ -86,6 +86,7 @@ android {
             all {
                 it.maxHeapSize = "1g"
                 it.maxParallelForks = 1
+                it.forkEvery = 1
             }
         }
     }

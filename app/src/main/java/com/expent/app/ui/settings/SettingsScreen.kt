@@ -64,6 +64,7 @@ import com.expent.app.ui.theme.MoneyMedium
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+import com.expent.app.ui.theme.formatMoney
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -266,7 +267,7 @@ fun SettingsScreen(
                     supportingContent = {
                         Text(
                             text = if (startingBalance > 0) {
-                                MoneyUtil.format(startingBalance, symbol = LocalCurrencySymbol.current)
+                                formatMoney(startingBalance)
                             } else {
                                 stringResource(R.string.starting_balance_not_set)
                             },

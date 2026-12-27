@@ -21,6 +21,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -77,6 +78,8 @@ class AddRecurringViewModel @Inject constructor(
     private val frequency = MutableStateFlow(RecurringFrequency.MONTHLY)
     private val dayOfMonth = MutableStateFlow(LocalDate.now().dayOfMonth)
     private val dayOfWeek = MutableStateFlow(1)
+    private val _isSaving = MutableStateFlow(false)
+    val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
 
     /** Categories matching the currently selected type, so the picker stays in sync. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -169,51 +172,57 @@ class AddRecurringViewModel @Inject constructor(
         dayOfWeek.value = day
     }
 
-    suspend fun save() {
-        val cents = MoneyUtil.parse(amountInput.value) ?: return
-        val categoryId = selectedCategoryId.value ?: categories.value.firstOrNull()?.id
-        val today = LocalDate.now()
+    suspend fun save(): Boolean {
+        _isSaving.value = true
+        try {
+            val cents = MoneyUtil.parse(amountInput.value) ?: return false
+            val categoryId = selectedCategoryId.value ?: categories.value.firstOrNull()?.id
+            val today = LocalDate.now()
 
-        if (editing) {
-            val existing = recurringRepository.getById(templateId) ?: return
-            val scheduleChanged = existing.frequency != frequency.value ||
-                existing.dayOfMonth != dayOfMonth.value ||
-                existing.dayOfWeek != dayOfWeek.value
-            recurringRepository.upsert(
-                existing.copy(
-                    title = title.value.trim(),
-                    amountCents = cents,
-                    type = type.value,
-                    categoryId = categoryId,
-                    note = note.value.trim().ifEmpty { null },
-                    frequency = frequency.value,
-                    dayOfMonth = dayOfMonth.value,
-                    dayOfWeek = dayOfWeek.value,
-                    nextDueEpochDay = if (scheduleChanged) {
-                        RecurringSchedule.firstDueDate(
+            if (editing) {
+                val existing = recurringRepository.getById(templateId) ?: return false
+                val scheduleChanged = existing.frequency != frequency.value ||
+                    existing.dayOfMonth != dayOfMonth.value ||
+                    existing.dayOfWeek != dayOfWeek.value
+                recurringRepository.upsert(
+                    existing.copy(
+                        title = title.value.trim(),
+                        amountCents = cents,
+                        type = type.value,
+                        categoryId = categoryId,
+                        note = note.value.trim().ifEmpty { null },
+                        frequency = frequency.value,
+                        dayOfMonth = dayOfMonth.value,
+                        dayOfWeek = dayOfWeek.value,
+                        nextDueEpochDay = if (scheduleChanged) {
+                            RecurringSchedule.firstDueDate(
+                                today, frequency.value, dayOfMonth.value, dayOfWeek.value
+                            ).toEpochDay()
+                        } else {
+                            existing.nextDueEpochDay
+                        }
+                    )
+                )
+            } else {
+                recurringRepository.upsert(
+                    RecurringTemplateEntity(
+                        title = title.value.trim(),
+                        amountCents = cents,
+                        type = type.value,
+                        categoryId = categoryId,
+                        note = note.value.trim().ifEmpty { null },
+                        frequency = frequency.value,
+                        dayOfMonth = dayOfMonth.value,
+                        dayOfWeek = dayOfWeek.value,
+                        nextDueEpochDay = RecurringSchedule.firstDueDate(
                             today, frequency.value, dayOfMonth.value, dayOfWeek.value
                         ).toEpochDay()
-                    } else {
-                        existing.nextDueEpochDay
-                    }
+                    )
                 )
-            )
-        } else {
-            recurringRepository.upsert(
-                RecurringTemplateEntity(
-                    title = title.value.trim(),
-                    amountCents = cents,
-                    type = type.value,
-                    categoryId = categoryId,
-                    note = note.value.trim().ifEmpty { null },
-                    frequency = frequency.value,
-                    dayOfMonth = dayOfMonth.value,
-                    dayOfWeek = dayOfWeek.value,
-                    nextDueEpochDay = RecurringSchedule.firstDueDate(
-                        today, frequency.value, dayOfMonth.value, dayOfWeek.value
-                    ).toEpochDay()
-                )
-            )
+            }
+            return true
+        } finally {
+            _isSaving.value = false
         }
     }
 }

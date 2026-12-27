@@ -5,12 +5,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,6 +26,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -50,14 +55,19 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddDebtScreen(
+    onCancel: () -> Unit,
     onDone: () -> Unit,
     viewModel: AddDebtViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val isSaving by viewModel.isSaving.collectAsStateWithLifecycle(false)
     val scope = rememberCoroutineScope()
     var showDatePicker by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val savedMessage = stringResource(R.string.debt_saved)
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -66,13 +76,14 @@ fun AddDebtScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onDone) {
+                    IconButton(onClick = onCancel, enabled = !isSaving) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.back)
                         )
                     }
-                }
+                },
+                actions = {}
             )
         }
     ) { innerPadding ->
@@ -103,7 +114,8 @@ fun AddDebtScreen(
                 onValueChange = viewModel::updateTitle,
                 label = { Text(stringResource(R.string.debt_title_label)) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isSaving
             )
 
             OutlinedTextField(
@@ -111,7 +123,8 @@ fun AddDebtScreen(
                 onValueChange = viewModel::updatePersonName,
                 label = { Text(stringResource(R.string.person_name_label)) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isSaving
             )
 
             OutlinedTextField(
@@ -122,7 +135,8 @@ fun AddDebtScreen(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 textStyle = MoneyInput,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isSaving
             )
 
             Row(
@@ -131,7 +145,8 @@ fun AddDebtScreen(
             ) {
                 OutlinedButton(
                     onClick = { showDatePicker = true },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    enabled = !isSaving
                 ) {
                     Text(
                         state.dueDateMillis?.let { DateUtil.format(it) }
@@ -139,7 +154,7 @@ fun AddDebtScreen(
                     )
                 }
                 if (state.dueDateMillis != null) {
-                    TextButton(onClick = { viewModel.updateDueDate(null) }) {
+                    TextButton(onClick = { viewModel.updateDueDate(null) }, enabled = !isSaving) {
                         Text(stringResource(R.string.clear))
                     }
                 }
@@ -150,20 +165,28 @@ fun AddDebtScreen(
                 onValueChange = viewModel::updateNote,
                 label = { Text(stringResource(R.string.note_label)) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isSaving
             )
 
             Button(
                 onClick = {
                     scope.launch {
-                        viewModel.save()
-                        onDone()
+                        val saved = viewModel.save()
+                        if (saved) {
+                            snackbarHostState.showSnackbar(savedMessage)
+                            onDone()
+                        }
                     }
                 },
-                enabled = state.canSave,
+                enabled = state.canSave && !isSaving,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(stringResource(R.string.save))
+                if (isSaving) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp))
+                } else {
+                    Text(stringResource(R.string.save))
+                }
             }
         }
     }

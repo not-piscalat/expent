@@ -2,11 +2,10 @@ package com.expent.app.data.recurring
 
 import com.expent.app.core.RecurringSchedule
 import com.expent.app.core.visibleTo
-import com.expent.app.data.auth.AuthRepository
 import com.expent.app.data.local.dao.RecurringTemplateDao
 import com.expent.app.data.local.dao.TransactionDao
 import com.expent.app.data.local.entity.TransactionEntity
-import kotlinx.coroutines.flow.first
+import com.expent.app.data.repository.AccountScope
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
@@ -23,7 +22,7 @@ import javax.inject.Singleton
 class RecurringEngine @Inject constructor(
     private val templateDao: RecurringTemplateDao,
     private val transactionDao: TransactionDao,
-    private val authRepository: AuthRepository
+    private val accountScope: AccountScope
 ) {
 
     suspend fun applyDue(today: LocalDate = LocalDate.now()) {
@@ -32,7 +31,7 @@ class RecurringEngine @Inject constructor(
         // signed out (legacy fallback keeps them visible). Templates owned by
         // another account are skipped so switching accounts on a shared device
         // never materializes the other person's bills.
-        val ownerId = authRepository.authState.first()?.uid
+        val ownerId = accountScope.currentUid()
         for (template in templateDao.getAll()) {
             if (!template.isActive) continue
             if (!template.visibleTo(ownerId)) continue

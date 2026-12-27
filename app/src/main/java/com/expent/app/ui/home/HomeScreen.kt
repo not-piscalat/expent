@@ -72,7 +72,6 @@ import com.expent.app.core.Insight
 import com.expent.app.core.InsightKind
 import com.expent.app.core.MonthlyForecast
 import com.expent.app.core.util.DateUtil
-import com.expent.app.core.util.MoneyUtil
 import com.expent.app.data.local.entity.TransactionType
 import java.time.LocalDate
 import java.time.ZoneId
@@ -88,6 +87,7 @@ import com.expent.app.ui.theme.MoneyMedium
 import com.expent.app.ui.theme.MoneySmall
 import com.expent.app.ui.theme.TitleStrong
 import kotlin.math.absoluteValue
+import com.expent.app.ui.theme.formatMoney
 
 @Composable
 fun HomeScreen(
@@ -341,7 +341,6 @@ private fun BalanceCard(state: HomeUiState, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(10.dp))
             AnimatedMoneyText(
                 amountCents = state.balanceCents,
-                symbol = LocalCurrencySymbol.current,
                 style = MoneyDisplay,
                 color = if (state.balanceCents >= 0) {
                     MaterialTheme.colorScheme.primary
@@ -362,12 +361,12 @@ private fun BalanceCard(state: HomeUiState, modifier: Modifier = Modifier) {
             Row(modifier = Modifier.fillMaxWidth()) {
                 StatBlock(
                     label = stringResource(R.string.home_income),
-                    value = MoneyUtil.format(state.incomeCents, symbol = LocalCurrencySymbol.current),
+                    value = formatMoney(state.incomeCents),
                     modifier = Modifier.weight(1f)
                 )
                 StatBlock(
                     label = stringResource(R.string.home_expenses),
-                    value = MoneyUtil.format(state.expenseCents, symbol = LocalCurrencySymbol.current),
+                    value = formatMoney(state.expenseCents),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -494,7 +493,7 @@ private fun SpendingCard(state: HomeUiState, modifier: Modifier = Modifier) {
                         }
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            text = MoneyUtil.format(item.amountCents, symbol = LocalCurrencySymbol.current),
+                            text = formatMoney(item.amountCents),
                             style = MoneyMedium
                         )
                     }
@@ -510,7 +509,7 @@ private fun SpendingCard(state: HomeUiState, modifier: Modifier = Modifier) {
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             LinearProgressIndicator(
-                                progress = { (item.amountCents.toFloat() / budget.toFloat()).coerceIn(0f, 1f) },
+                                progress = { (item.amountCents.toFloat() / budget.toFloat()).coerceAtLeast(0f) },
                                 modifier = Modifier.weight(1f).height(4.dp),
                                 color = barColor,
                                 trackColor = MaterialTheme.colorScheme.surfaceVariant
@@ -575,7 +574,6 @@ private fun DonutChart(spending: List<CategorySpending>, modifier: Modifier = Mo
             )
             AnimatedMoneyText(
                 amountCents = total,
-                symbol = LocalCurrencySymbol.current,
                 style = MoneySmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -614,7 +612,7 @@ private fun ForecastCard(forecast: MonthlyForecast, accuracy: ForecastAccuracy, 
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = MoneyUtil.format(forecast.netCents, symbol = LocalCurrencySymbol.current),
+                    text = formatMoney(forecast.netCents),
                     style = MoneyMedium,
                     color = if (forecast.netCents >= 0) {
                         MaterialTheme.colorScheme.primary
@@ -693,7 +691,7 @@ private fun ForecastBar(label: String, amountCents: Long, fraction: Float, color
         }
         Spacer(Modifier.width(12.dp))
         Text(
-            text = MoneyUtil.format(amountCents, symbol = LocalCurrencySymbol.current),
+            text = formatMoney(amountCents),
             style = MoneyMedium
         )
     }
@@ -709,7 +707,7 @@ private fun ForecastRow(label: String, amountCents: Long, valueColor: Color? = n
             modifier = Modifier.weight(1f)
         )
         Text(
-            text = MoneyUtil.format(amountCents, symbol = LocalCurrencySymbol.current),
+            text = formatMoney(amountCents),
             style = MoneyMedium,
             color = valueColor ?: MaterialTheme.colorScheme.onSurface
         )
@@ -759,7 +757,7 @@ private fun NetWorthCard(state: HomeUiState, modifier: Modifier = Modifier) {
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = MoneyUtil.format(state.netWorthCents, symbol = LocalCurrencySymbol.current),
+                    text = formatMoney(state.netWorthCents),
                     style = MoneyMedium,
                     color = if (state.netWorthCents >= 0) {
                         MaterialTheme.colorScheme.primary
@@ -824,7 +822,7 @@ private fun NetPositionRow(label: String, amountCents: Long, valueColor: Color? 
             modifier = Modifier.weight(1f)
         )
         Text(
-            text = MoneyUtil.format(amountCents, symbol = LocalCurrencySymbol.current),
+            text = formatMoney(amountCents),
             style = MoneyMedium,
             color = valueColor ?: MaterialTheme.colorScheme.onSurface
         )
@@ -897,16 +895,15 @@ private fun InsightsCard(
 
 @Composable
 private fun insightText(insight: Insight): String {
-    val symbol = LocalCurrencySymbol.current
     return when (insight.kind) {
         InsightKind.UNUSUAL_EXPENSE -> stringResource(
             R.string.insight_unusual,
-            MoneyUtil.format(insight.amountCents, symbol = symbol),
+            formatMoney(insight.amountCents),
             insight.categoryName ?: stringResource(R.string.uncategorized)
         )
         InsightKind.DUPLICATE -> stringResource(
             R.string.insight_duplicate,
-            MoneyUtil.format(insight.amountCents, symbol = symbol),
+            formatMoney(insight.amountCents),
             insight.note.orEmpty()
         )
         InsightKind.MISSED_RECURRING -> stringResource(
@@ -917,7 +914,7 @@ private fun insightText(insight: Insight): String {
                     LocalDate.ofEpochDay(day).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 )
             }.orEmpty(),
-            MoneyUtil.format(insight.amountCents, symbol = symbol)
+            formatMoney(insight.amountCents)
         )
     }
 }

@@ -11,6 +11,7 @@ import com.expent.app.data.repository.DebtRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -38,6 +39,8 @@ class AddDebtViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(AddDebtUiState(isEditing = debtId > 0))
     val uiState: StateFlow<AddDebtUiState> = _uiState
+    private val _isSaving = MutableStateFlow(false)
+    val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
 
     init {
         if (debtId > 0) {
@@ -69,32 +72,38 @@ class AddDebtViewModel @Inject constructor(
 
     fun updateNote(value: String) = update { it.copy(note = value) }
 
-    suspend fun save() {
-        val cents = MoneyUtil.parse(_uiState.value.amountInput) ?: return
-        val state = _uiState.value
-        if (debtId > 0) {
-            val current = debtRepository.observeById(debtId).first() ?: return
-            debtRepository.updateDebt(
-                current.copy(
-                    title = state.title.trim(),
-                    personName = state.personName.trim().ifEmpty { null },
-                    type = state.type,
-                    amountCents = cents,
-                    note = state.note.trim().ifEmpty { null },
-                    dueTimestamp = state.dueDateMillis
+    suspend fun save(): Boolean {
+        _isSaving.value = true
+        try {
+            val cents = MoneyUtil.parse(_uiState.value.amountInput) ?: return false
+            val state = _uiState.value
+            if (debtId > 0) {
+                val current = debtRepository.observeById(debtId).first() ?: return false
+                debtRepository.updateDebt(
+                    current.copy(
+                        title = state.title.trim(),
+                        personName = state.personName.trim().ifEmpty { null },
+                        type = state.type,
+                        amountCents = cents,
+                        note = state.note.trim().ifEmpty { null },
+                        dueTimestamp = state.dueDateMillis
+                    )
                 )
-            )
-        } else {
-            debtRepository.addDebt(
-                DebtEntity(
-                    title = state.title.trim(),
-                    personName = state.personName.trim().ifEmpty { null },
-                    type = state.type,
-                    amountCents = cents,
-                    note = state.note.trim().ifEmpty { null },
-                    dueTimestamp = state.dueDateMillis
+            } else {
+                debtRepository.addDebt(
+                    DebtEntity(
+                        title = state.title.trim(),
+                        personName = state.personName.trim().ifEmpty { null },
+                        type = state.type,
+                        amountCents = cents,
+                        note = state.note.trim().ifEmpty { null },
+                        dueTimestamp = state.dueDateMillis
+                    )
                 )
-            )
+            }
+            return true
+        } finally {
+            _isSaving.value = false
         }
     }
 

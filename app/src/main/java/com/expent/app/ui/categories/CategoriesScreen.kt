@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -24,15 +23,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +43,8 @@ import com.expent.app.data.local.entity.TransactionType
 import com.expent.app.ui.components.CategoryAvatar
 import com.expent.app.ui.components.EmptyState
 import com.expent.app.ui.components.ExpentFab
+import com.expent.app.ui.components.UndoDeleteConfirmDialog
+import com.expent.app.ui.components.rememberUndoDelete
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,30 +55,19 @@ fun CategoriesScreen(
     viewModel: CategoriesViewModel = hiltViewModel()
 ) {
     val categories by viewModel.categories.collectAsStateWithLifecycle()
-    var selectedType by remember { mutableStateOf(TransactionType.EXPENSE) }
-    var pendingDelete by remember { mutableStateOf<CategoryEntity?>(null) }
-    var deleteWithUndo by remember { mutableStateOf<CategoryEntity?>(null) }
-    val snackbarHostState = remember { SnackbarHostState() }
+    val selectedType by viewModel.selectedType.collectAsStateWithLifecycle()
     val deletedMessage = stringResource(R.string.deleted_category)
     val undoLabel = stringResource(R.string.undo)
-
-    LaunchedEffect(deleteWithUndo) {
-        val category = deleteWithUndo ?: return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
-            message = deletedMessage,
-            actionLabel = undoLabel,
-            duration = SnackbarDuration.Long
-        )
-        if (result != SnackbarResult.ActionPerformed) {
-            viewModel.delete(category)
-        }
-        deleteWithUndo = null
-    }
+    val undoDelete = rememberUndoDelete<CategoryEntity>(
+        deletedMessage = deletedMessage,
+        undoLabel = undoLabel,
+        onCommit = { viewModel.delete(it) }
+    )
 
     val visible = categories.filter { it.type == selectedType }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(undoDelete.snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.categories)) },
@@ -115,13 +100,13 @@ fun CategoriesScreen(
             ) {
                 SegmentedButton(
                     selected = selectedType == TransactionType.EXPENSE,
-                    onClick = { selectedType = TransactionType.EXPENSE },
+                    onClick = { viewModel.selectType(TransactionType.EXPENSE) },
                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                     label = { Text(stringResource(R.string.expense)) }
                 )
                 SegmentedButton(
                     selected = selectedType == TransactionType.INCOME,
-                    onClick = { selectedType = TransactionType.INCOME },
+                    onClick = { viewModel.selectType(TransactionType.INCOME) },
                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                     label = { Text(stringResource(R.string.income)) }
                 )
@@ -151,7 +136,7 @@ fun CategoriesScreen(
                                     CategoryAvatar(iconName = category.iconName, colorArgb = category.colorArgb)
                                 },
                                 trailingContent = {
-                                    IconButton(onClick = { pendingDelete = category }) {
+                                    IconButton(onClick = { undoDelete.requestDelete(category) }) {
                                         Icon(
                                             imageVector = Icons.Filled.Delete,
                                             contentDescription = stringResource(R.string.delete),
@@ -174,24 +159,11 @@ fun CategoriesScreen(
         }
     }
 
-    pendingDelete?.let { category ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(stringResource(R.string.delete_category_title)) },
-            text = { Text(stringResource(R.string.delete_category_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleteWithUndo = category
-                    pendingDelete = null
-                }) {
-                    Text(stringResource(R.string.delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
-    }
+    UndoDeleteConfirmDialog(
+        state = undoDelete,
+        title = stringResource(R.string.delete_category_title),
+        body = stringResource(R.string.delete_category_body),
+        deleteLabel = stringResource(R.string.delete),
+        cancelLabel = stringResource(R.string.cancel)
+    )
 }

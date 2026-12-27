@@ -31,10 +31,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -64,10 +62,13 @@ import com.expent.app.ui.components.DebtSummaryCard
 import com.expent.app.ui.components.EmptyState
 import com.expent.app.ui.components.ExpentFab
 import com.expent.app.ui.components.LedgerCard
+import com.expent.app.ui.components.UndoDeleteConfirmDialog
+import com.expent.app.ui.components.rememberUndoDelete
 import com.expent.app.ui.theme.LocalCurrencySymbol
 import com.expent.app.ui.theme.MoneyInput
 import com.expent.app.ui.theme.MoneyMedium
 import kotlinx.coroutines.launch
+import com.expent.app.ui.theme.formatMoney
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,42 +83,27 @@ fun DebtDetailScreen(
     val payments by viewModel.payments.collectAsStateWithLifecycle()
     val shareState by viewModel.shareState.collectAsStateWithLifecycle()
     var showRecordPayment by remember { mutableStateOf(false) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    var deleteWithUndo by remember { mutableStateOf(false) }
-    var paymentToDelete by remember { mutableStateOf<DebtPaymentEntity?>(null) }
+    var showPaymentDeleteConfirm by remember { mutableStateOf(false) }
+    var paymentToDeleteConfirm by remember { mutableStateOf<DebtPaymentEntity?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val deletedDebtMessage = stringResource(R.string.deleted_debt)
-    val deletedPaymentMessage = stringResource(R.string.deleted_payment)
     val undoLabel = stringResource(R.string.undo)
-
-    LaunchedEffect(deleteWithUndo) {
-        if (!deleteWithUndo) return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
-            message = deletedDebtMessage,
-            actionLabel = undoLabel,
-            duration = SnackbarDuration.Long
-        )
-        deleteWithUndo = false
-        if (result != SnackbarResult.ActionPerformed) {
+    val undoDeleteDebt = rememberUndoDelete<Unit>(
+        deletedMessage = stringResource(R.string.deleted_debt),
+        undoLabel = undoLabel,
+        onCommit = {
             viewModel.deleteDebt()
             onDeleted()
-        }
-    }
-
-    LaunchedEffect(paymentToDelete) {
-        val payment = paymentToDelete ?: return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
-            message = deletedPaymentMessage,
-            actionLabel = undoLabel,
-            duration = SnackbarDuration.Long
-        )
-        paymentToDelete = null
-        if (result != SnackbarResult.ActionPerformed) {
-            viewModel.deletePayment(payment.id)
-        }
-    }
+        },
+        snackbarHostState = snackbarHostState
+    )
+    val undoDeletePayment = rememberUndoDelete<DebtPaymentEntity>(
+        deletedMessage = stringResource(R.string.deleted_payment),
+        undoLabel = undoLabel,
+        onCommit = { viewModel.deletePayment(it.id) },
+        snackbarHostState = snackbarHostState
+    )
 
     LaunchedEffect(shareState) {
         val state = shareState
@@ -155,7 +141,7 @@ fun DebtDetailScreen(
                             contentDescription = stringResource(R.string.edit)
                         )
                     }
-                    IconButton(onClick = { showDeleteConfirm = true }) {
+                    IconButton(onClick = { undoDeleteDebt.requestDelete(Unit) }) {
                         Icon(
                             imageVector = Icons.Filled.Delete,
                             contentDescription = stringResource(R.string.delete)
@@ -215,7 +201,10 @@ fun DebtDetailScreen(
                         Column {
                             PaymentRow(
                                 payment = payment,
-                                onDelete = { paymentToDelete = payment }
+                                onDelete = {
+                                    paymentToDeleteConfirm = payment
+                                    showPaymentDeleteConfirm = true
+                                }
                             )
                             HorizontalDivider(
                                 thickness = 1.dp,
@@ -238,24 +227,24 @@ fun DebtDetailScreen(
         )
     }
 
-    if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text(stringResource(R.string.delete_debt_title)) },
-            text = { Text(stringResource(R.string.delete_debt_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDeleteConfirm = false
-                    deleteWithUndo = true
-                }) {
-                    Text(stringResource(R.string.delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
+    UndoDeleteConfirmDialog(
+        state = undoDeleteDebt,
+        title = stringResource(R.string.delete_debt_title),
+        body = stringResource(R.string.delete_debt_body),
+        deleteLabel = stringResource(R.string.delete),
+        cancelLabel = stringResource(R.string.cancel)
+    )
+
+    paymentToDeleteConfirm?.let { payment ->
+        UndoDeleteConfirmDialog(
+            state = undoDeletePayment,
+            title = stringResource(R.string.delete_debt_title),
+            body = stringResource(
+                R.string.delete_payment_confirm_body,
+                MoneyUtil.format(payment.amountCents, symbol = "₱")
+            ),
+            deleteLabel = stringResource(R.string.delete),
+            cancelLabel = stringResource(R.string.cancel)
         )
     }
 
@@ -354,7 +343,7 @@ private fun PaymentRow(payment: DebtPaymentEntity, onDelete: () -> Unit) {
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = MoneyUtil.format(payment.amountCents, symbol = LocalCurrencySymbol.current),
+                text = formatMoney(payment.amountCents),
                 style = MoneyMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -417,7 +406,7 @@ private fun RecordPaymentDialog(
                     }
                 }
             ) {
-                Text(stringResource(R.string.save))
+                Text(stringResource(R.string.record_payment))
             }
         },
         dismissButton = {

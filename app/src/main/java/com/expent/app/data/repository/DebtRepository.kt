@@ -1,7 +1,7 @@
 package com.expent.app.data.repository
 
 import com.expent.app.core.DebtPerspective
-import com.expent.app.data.auth.AuthRepository
+import com.expent.app.core.ShareCode
 import com.expent.app.data.local.dao.DebtDao
 import com.expent.app.data.local.dao.DebtPaymentDao
 import com.expent.app.data.local.dao.DebtWithPaid
@@ -14,10 +14,18 @@ import kotlinx.coroutines.flow.first
 import java.util.UUID
 import javax.inject.Inject
 
+/** Outcome of minting (or reusing) a share code for a debt. */
+sealed interface ShareDebtResult {
+    data class Ready(val code: String, val title: String) : ShareDebtResult
+    data object NotSignedIn : ShareDebtResult
+    data object NotFound : ShareDebtResult
+}
+
 class DebtRepository @Inject constructor(
     private val debtDao: DebtDao,
     private val paymentDao: DebtPaymentDao,
-    private val authRepository: AuthRepository
+    private val accountScope: AccountScope,
+    private val clock: () -> Long
 ) {
 
     /**
@@ -26,13 +34,36 @@ class DebtRepository @Inject constructor(
      * this stamping (creatorId null) rely on the legacy fallback in
      * [DebtPerspective.visibleTo].
      */
-    suspend fun addDebt(debt: DebtEntity): Long {
-        val uid = authRepository.authState.first()?.uid
-        return debtDao.insert(if (uid != null) debt.copy(creatorId = uid) else debt)
-    }
+    suspend fun addDebt(debt: DebtEntity): Long =
+        debtDao.insert(accountScope.currentUid()?.let { debt.copy(creatorId = it) } ?: debt)
 
     /** Share codes already in use locally, so a new code never collides with them. */
     suspend fun getAllShareCodes(): Set<String> = debtDao.getAllShareCodes().toSet()
+
+    /**
+     * Makes a debt shareable: mints its remote identity, creator and a unique
+     * share code in one place so the sync engine and the UI never have to
+     * coordinate those invariants themselves.
+     */
+    suspend fun shareDebt(debtId: Long): ShareDebtResult {
+        val uid = accountScope.currentUid() ?: return ShareDebtResult.NotSignedIn
+        val debt = observeById(debtId).first() ?: return ShareDebtResult.NotFound
+        val code = debt.shareCode ?: ShareCode.generateUnique(getAllShareCodes())
+        val now = clock()
+        val shared = when {
+            debt.remoteId == null -> debt.copy(
+                remoteId = UUID.randomUUID().toString(),
+                creatorId = uid,
+                otherParticipantId = null,
+                shareCode = code,
+                updatedAt = now
+            )
+            debt.shareCode == null -> debt.copy(shareCode = code, updatedAt = now)
+            else -> debt
+        }
+        if (shared != debt) debtDao.update(shared)
+        return ShareDebtResult.Ready(code, debt.title)
+    }
 
     /**
      * Updates a debt. Shared debts get a fresh `updatedAt` so the sync engine
@@ -40,7 +71,7 @@ class DebtRepository @Inject constructor(
      */
     suspend fun updateDebt(debt: DebtEntity) {
         val bumped = if (debt.remoteId != null) {
-            debt.copy(updatedAt = System.currentTimeMillis())
+            debt.copy(updatedAt = clock())
         } else {
             debt
         }
@@ -59,7 +90,7 @@ class DebtRepository @Inject constructor(
             debtDao.delete(debt)
             return
         }
-        val now = System.currentTimeMillis()
+        val now = clock()
         debtDao.update(debt.copy(deletedAt = now, updatedAt = now))
         paymentDao.getByDebtId(debt.id).forEach { payment ->
             if (payment.remoteId != null) {
@@ -79,20 +110,24 @@ class DebtRepository @Inject constructor(
      * this is what keeps one account's debts out of another account's list.
      */
     fun observeAll(): Flow<List<DebtWithPaid>> =
-        combine(debtDao.observeDebtsWithPaid(), authRepository.authState) { debts, user ->
-            debts.filter { DebtPerspective.visibleTo(it.debt, user?.uid) }
-                .map { it.withPerspective(user?.uid) }
-        }
+        combine(
+            accountScope.observeVisibleList(debtDao.observeDebtsWithPaid()) { debt, uid ->
+                DebtPerspective.visibleTo(debt.debt, uid)
+            },
+            accountScope.uid
+        ) { debts, uid -> debts.map { it.withPerspective(uid) } }
 
     fun observeByIdWithPaid(id: Long): Flow<DebtWithPaid?> =
-        combine(debtDao.observeDebtWithPaid(id), authRepository.authState) { debt, user ->
-            debt?.takeIf { DebtPerspective.visibleTo(it.debt, user?.uid) }
-                ?.withPerspective(user?.uid)
-        }
+        combine(
+            accountScope.observeVisible(debtDao.observeDebtWithPaid(id)) { debt, uid ->
+                DebtPerspective.visibleTo(debt.debt, uid)
+            },
+            accountScope.uid
+        ) { debt, uid -> debt?.withPerspective(uid) }
 
     fun observeById(id: Long): Flow<DebtEntity?> =
-        combine(debtDao.observeById(id), authRepository.authState) { debt, user ->
-            debt?.takeIf { DebtPerspective.visibleTo(it, user?.uid) }
+        accountScope.observeVisible(debtDao.observeById(id)) { debt, uid ->
+            DebtPerspective.visibleTo(debt, uid)
         }
 
     /**
@@ -107,7 +142,7 @@ class DebtRepository @Inject constructor(
             payment.copy(
                 remoteId = UUID.randomUUID().toString(),
                 payerId = borrowingSide(debt),
-                updatedAt = System.currentTimeMillis()
+                updatedAt = clock()
             )
         )
     }
@@ -121,7 +156,7 @@ class DebtRepository @Inject constructor(
             paymentDao.delete(payment)
             return
         }
-        val now = System.currentTimeMillis()
+        val now = clock()
         paymentDao.update(payment.copy(deletedAt = now, updatedAt = now))
     }
 
@@ -130,8 +165,11 @@ class DebtRepository @Inject constructor(
         deletePayment(payment)
     }
 
+    /** Payments are only exposed for debts visible to the current account. */
     fun observePayments(debtId: Long): Flow<List<DebtPaymentEntity>> =
-        paymentDao.observeForDebt(debtId)
+        combine(paymentDao.observeForDebt(debtId), observeById(debtId)) { payments, debt ->
+            if (debt == null) emptyList() else payments
+        }
 
     /** Payments always come from the borrower: the other participant for LENT, the creator for BORROWED. */
     private fun borrowingSide(debt: DebtEntity): String? = when (debt.type) {

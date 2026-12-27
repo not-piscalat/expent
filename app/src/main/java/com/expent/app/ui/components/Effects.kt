@@ -14,7 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import com.expent.app.core.util.MoneyUtil
+import com.expent.app.ui.theme.formatMoney
 
 /**
  * Money that moves like a cash register: the figure counts up (or down) to its
@@ -23,7 +23,6 @@ import com.expent.app.core.util.MoneyUtil
 @Composable
 fun AnimatedMoneyText(
     amountCents: Long,
-    symbol: String,
     style: TextStyle,
     color: Color,
     modifier: Modifier = Modifier
@@ -36,7 +35,7 @@ fun AnimatedMoneyText(
         )
     }
     Text(
-        text = MoneyUtil.format(animated.value.toLong(), symbol = symbol),
+        text = formatMoney(animated.value.toLong()),
         style = style,
         color = color,
         modifier = modifier

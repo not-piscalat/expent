@@ -185,6 +185,7 @@ fun ExpentApp(viewModel: SettingsViewModel = hiltViewModel()) {
                 )
             ) {
                 AddTransactionScreen(
+                    onCancel = { navController.popBackStack() },
                     onDone = { navController.popBackStack() },
                     onManageCategories = { navController.navigate(CATEGORIES_ROUTE) }
                 )
@@ -202,7 +203,10 @@ fun ExpentApp(viewModel: SettingsViewModel = hiltViewModel()) {
                     navArgument("categoryId") { type = NavType.LongType; defaultValue = -1L }
                 )
             ) {
-                AddCategoryScreen(onDone = { navController.popBackStack() })
+                AddCategoryScreen(
+                    onCancel = { navController.popBackStack() },
+                    onDone = { navController.popBackStack() }
+                )
             }
             composable(RECURRING_ROUTE) {
                 RecurringScreen(
@@ -218,6 +222,7 @@ fun ExpentApp(viewModel: SettingsViewModel = hiltViewModel()) {
                 )
             ) {
                 AddRecurringScreen(
+                    onCancel = { navController.popBackStack() },
                     onDone = { navController.popBackStack() },
                     onManageCategories = { navController.navigate(CATEGORIES_ROUTE) }
                 )
@@ -226,7 +231,10 @@ fun ExpentApp(viewModel: SettingsViewModel = hiltViewModel()) {
                 route = ADD_DEBT_ROUTE,
                 arguments = listOf(navArgument("debtId") { type = NavType.LongType; defaultValue = -1L })
             ) {
-                AddDebtScreen(onDone = { navController.popBackStack() })
+                AddDebtScreen(
+                    onCancel = { navController.popBackStack() },
+                    onDone = { navController.popBackStack() }
+                )
             }
             composable(
                 route = DEBT_DETAIL_ROUTE,

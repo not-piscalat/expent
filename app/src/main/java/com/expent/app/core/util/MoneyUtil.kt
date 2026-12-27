@@ -5,19 +5,15 @@ import java.util.Locale
 
 /**
  * Amounts are stored as integer minor units (cents) everywhere in the app.
- * This is the single place they become human-readable strings.
- *
- * Currently hardcoded to Philippine Peso; TODO: make the currency configurable
- * once settings exist.
+ * This is the single place they become human-readable strings; the currency
+ * symbol is supplied by the caller (the UI reads it from its currency setting).
  */
 object MoneyUtil {
-
-    private const val PESO_SYMBOL = "₱"
 
     fun format(
         cents: Long,
         locale: Locale = Locale.getDefault(),
-        symbol: String = PESO_SYMBOL
+        symbol: String
     ): String {
         val sign = if (cents < 0) "-" else ""
         return sign + symbol + String.format(locale, "%,.2f", abs(cents) / 100.0)

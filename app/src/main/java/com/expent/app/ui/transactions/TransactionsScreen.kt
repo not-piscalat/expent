@@ -14,23 +14,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -42,6 +33,8 @@ import com.expent.app.data.local.entity.TransactionEntity
 import com.expent.app.ui.components.EmptyState
 import com.expent.app.ui.components.ExpentFab
 import com.expent.app.ui.components.TransactionRow
+import com.expent.app.ui.components.UndoDeleteConfirmDialog
+import com.expent.app.ui.components.rememberUndoDelete
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -51,27 +44,16 @@ fun TransactionsScreen(
     viewModel: TransactionsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var pendingDelete by remember { mutableStateOf<TransactionEntity?>(null) }
-    var deleteWithUndo by remember { mutableStateOf<TransactionEntity?>(null) }
-    val snackbarHostState = remember { SnackbarHostState() }
     val deletedMessage = stringResource(R.string.deleted_transaction)
     val undoLabel = stringResource(R.string.undo)
-
-    LaunchedEffect(deleteWithUndo) {
-        val entity = deleteWithUndo ?: return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
-            message = deletedMessage,
-            actionLabel = undoLabel,
-            duration = SnackbarDuration.Long
-        )
-        if (result != SnackbarResult.ActionPerformed) {
-            viewModel.delete(entity)
-        }
-        deleteWithUndo = null
-    }
+    val undoDelete = rememberUndoDelete<TransactionEntity>(
+        deletedMessage = deletedMessage,
+        undoLabel = undoLabel,
+        onCommit = { viewModel.delete(it) }
+    )
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(undoDelete.snackbarHostState) },
         floatingActionButton = {
             ExpentFab(
                 onClick = onAddTransaction,
@@ -140,7 +122,7 @@ fun TransactionsScreen(
                         TransactionRow(
                             item = item,
                             onClick = { onEditTransaction(item.transaction.id) },
-                            onLongClick = { pendingDelete = item.transaction },
+                            onLongClick = { undoDelete.requestDelete(item.transaction) },
                             modifier = Modifier.animateItem()
                         )
                     }
@@ -149,24 +131,11 @@ fun TransactionsScreen(
         }
     }
 
-    pendingDelete?.let { transaction ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(stringResource(R.string.delete_transaction_title)) },
-            text = { Text(stringResource(R.string.delete_transaction_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleteWithUndo = transaction
-                    pendingDelete = null
-                }) {
-                    Text(stringResource(R.string.delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
-    }
+    UndoDeleteConfirmDialog(
+        state = undoDelete,
+        title = stringResource(R.string.delete_transaction_title),
+        body = stringResource(R.string.delete_transaction_body),
+        deleteLabel = stringResource(R.string.delete),
+        cancelLabel = stringResource(R.string.cancel)
+    )
 }

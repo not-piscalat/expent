@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -12,7 +13,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -23,12 +27,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -51,15 +60,20 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddRecurringScreen(
+    onCancel: () -> Unit,
     onDone: () -> Unit,
     onManageCategories: () -> Unit,
     viewModel: AddRecurringViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val isSaving by viewModel.isSaving.collectAsStateWithLifecycle(false)
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val savedMessage = stringResource(R.string.recurring_saved)
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -70,13 +84,14 @@ fun AddRecurringScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onDone) {
+                    IconButton(onClick = onCancel, enabled = !isSaving) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.back)
                         )
                     }
-                }
+                },
+                actions = {}
             )
         }
     ) { innerPadding ->
@@ -107,7 +122,8 @@ fun AddRecurringScreen(
                 onValueChange = viewModel::updateTitle,
                 label = { Text(stringResource(R.string.recurring_title_label)) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isSaving
             )
 
             OutlinedTextField(
@@ -118,7 +134,8 @@ fun AddRecurringScreen(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 textStyle = MoneyInput,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isSaving
             )
 
             Row(
@@ -130,11 +147,11 @@ fun AddRecurringScreen(
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = onManageCategories) {
+                TextButton(onClick = onManageCategories, enabled = !isSaving) {
                     Text(stringResource(R.string.manage))
                 }
             }
-            val effectiveCategoryId = state.selectedCategoryId ?: categories.firstOrNull()?.id
+            val effectiveCategoryId = state.selectedCategoryId
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(categories, key = { it.id }) { category ->
                     FilterChip(
@@ -147,7 +164,8 @@ fun AddRecurringScreen(
                                 contentDescription = null,
                                 tint = Color(category.colorArgb)
                             )
-                        }
+                        },
+                        enabled = !isSaving
                     )
                 }
             }
@@ -181,7 +199,8 @@ fun AddRecurringScreen(
                         FilterChip(
                             selected = state.dayOfMonth == day,
                             onClick = { viewModel.setDayOfMonth(day) },
-                            label = { Text(day.toString()) }
+                            label = { Text(day.toString()) },
+                            enabled = !isSaving
                         )
                     }
                 }
@@ -195,7 +214,8 @@ fun AddRecurringScreen(
                         FilterChip(
                             selected = state.dayOfWeek == day.value,
                             onClick = { viewModel.setDayOfWeek(day.value) },
-                            label = { Text(day.getDisplayName(TextStyle.SHORT, Locale.getDefault())) }
+                            label = { Text(day.getDisplayName(TextStyle.SHORT, Locale.getDefault())) },
+                            enabled = !isSaving
                         )
                     }
                 }
@@ -206,7 +226,8 @@ fun AddRecurringScreen(
                 onValueChange = viewModel::updateNote,
                 label = { Text(stringResource(R.string.note_label)) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isSaving
             )
 
             if (state.suggestions.isNotEmpty()) {
@@ -220,7 +241,8 @@ fun AddRecurringScreen(
                         FilterChip(
                             selected = effectiveCategoryId == suggestion.category.id,
                             onClick = { viewModel.selectCategory(suggestion.category.id) },
-                            label = { Text(suggestion.category.name) }
+                            label = { Text(suggestion.category.name) },
+                            enabled = !isSaving
                         )
                     }
                 }
@@ -229,14 +251,21 @@ fun AddRecurringScreen(
             Button(
                 onClick = {
                     scope.launch {
-                        viewModel.save()
-                        onDone()
+                        val saved = viewModel.save()
+                        if (saved) {
+                            snackbarHostState.showSnackbar(savedMessage)
+                            onDone()
+                        }
                     }
                 },
-                enabled = state.canSave,
+                enabled = state.canSave && !isSaving,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(stringResource(R.string.save))
+                if (isSaving) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp))
+                } else {
+                    Text(stringResource(R.string.save))
+                }
             }
         }
     }

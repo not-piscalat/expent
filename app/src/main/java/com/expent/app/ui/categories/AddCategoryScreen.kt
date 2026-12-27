@@ -18,8 +18,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
+
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -30,11 +32,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,13 +61,18 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddCategoryScreen(
+    onCancel: () -> Unit,
     onDone: () -> Unit,
     viewModel: AddCategoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val isSaving by viewModel.isSaving.collectAsStateWithLifecycle(false)
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val savedMessage = stringResource(R.string.category_saved)
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -68,13 +81,14 @@ fun AddCategoryScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onDone) {
+                    IconButton(onClick = onCancel, enabled = !isSaving) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.back)
                         )
                     }
-                }
+                },
+                actions = {}
             )
         }
     ) { innerPadding ->
@@ -105,7 +119,8 @@ fun AddCategoryScreen(
                 onValueChange = viewModel::updateName,
                 label = { Text(stringResource(R.string.category_name_label)) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isSaving
             )
 
             OutlinedTextField(
@@ -114,7 +129,8 @@ fun AddCategoryScreen(
                 label = { Text(stringResource(R.string.monthly_budget_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isSaving
             )
 
             Text(
@@ -132,7 +148,8 @@ fun AddCategoryScreen(
                                 contentDescription = name,
                                 modifier = Modifier.size(20.dp)
                             )
-                        }
+                        },
+                        enabled = !isSaving
                     )
                 }
             }
@@ -146,7 +163,8 @@ fun AddCategoryScreen(
                     ColorSwatch(
                         colorArgb = colorArgb,
                         selected = state.colorArgb == colorArgb,
-                        onClick = { viewModel.selectColor(colorArgb) }
+                        onClick = { viewModel.selectColor(colorArgb) },
+                        enabled = !isSaving
                     )
                 }
             }
@@ -154,21 +172,28 @@ fun AddCategoryScreen(
             Button(
                 onClick = {
                     scope.launch {
-                        viewModel.save()
-                        onDone()
+                        val saved = viewModel.save()
+                        if (saved) {
+                            snackbarHostState.showSnackbar(savedMessage)
+                            onDone()
+                        }
                     }
                 },
-                enabled = state.canSave,
+                enabled = state.canSave && !isSaving,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(stringResource(R.string.save))
+                if (isSaving) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp))
+                } else {
+                    Text(stringResource(R.string.save))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ColorSwatch(colorArgb: Long, selected: Boolean, onClick: () -> Unit) {
+private fun ColorSwatch(colorArgb: Long, selected: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
     Box(
         modifier = Modifier
             .size(36.dp)
@@ -181,16 +206,8 @@ private fun ColorSwatch(colorArgb: Long, selected: Boolean, onClick: () -> Unit)
                     Modifier
                 }
             )
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick, enabled = enabled),
         contentAlignment = Alignment.Center
     ) {
-        if (selected) {
-            Icon(
-                imageVector = Icons.Filled.Check,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
-            )
-        }
     }
 }

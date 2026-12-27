@@ -11,6 +11,7 @@ import com.expent.app.data.repository.CategoryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -40,6 +41,8 @@ class AddCategoryViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(AddCategoryUiState(isEditing = categoryId > 0))
     val uiState: StateFlow<AddCategoryUiState> = _uiState
+    private val _isSaving = MutableStateFlow(false)
+    val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
 
     init {
         if (categoryId > 0) {
@@ -68,33 +71,39 @@ class AddCategoryViewModel @Inject constructor(
 
     fun updateBudget(input: String) = update { it.copy(budgetInput = MoneyUtil.sanitizeInput(input)) }
 
-    suspend fun save() {
+    suspend fun save(): Boolean {
         val state = _uiState.value
-        if (state.name.isBlank()) return
-        val budgetCents = MoneyUtil.parse(state.budgetInput)?.takeIf { it > 0 }
-        if (categoryId > 0) {
-            val current = categoryRepository.getById(categoryId) ?: return
-            categoryRepository.update(
-                current.copy(
-                    name = state.name.trim(),
-                    type = state.type,
-                    iconName = state.iconName,
-                    colorArgb = state.colorArgb,
-                    budgetCents = budgetCents
+        if (state.name.isBlank()) return false
+        _isSaving.value = true
+        try {
+            val budgetCents = MoneyUtil.parse(state.budgetInput)?.takeIf { it > 0 }
+            if (categoryId > 0) {
+                val current = categoryRepository.getById(categoryId) ?: return false
+                categoryRepository.update(
+                    current.copy(
+                        name = state.name.trim(),
+                        type = state.type,
+                        iconName = state.iconName,
+                        colorArgb = state.colorArgb,
+                        budgetCents = budgetCents
+                    )
                 )
-            )
-        } else {
-            categoryRepository.add(
-                CategoryEntity(
-                    name = state.name.trim(),
-                    type = state.type,
-                    iconName = state.iconName,
-                    colorArgb = state.colorArgb,
-                    isDefault = false,
-                    sortOrder = 1000,
-                    budgetCents = budgetCents
+            } else {
+                categoryRepository.add(
+                    CategoryEntity(
+                        name = state.name.trim(),
+                        type = state.type,
+                        iconName = state.iconName,
+                        colorArgb = state.colorArgb,
+                        isDefault = false,
+                        sortOrder = 1000,
+                        budgetCents = budgetCents
+                    )
                 )
-            )
+            }
+            return true
+        } finally {
+            _isSaving.value = false
         }
     }
 

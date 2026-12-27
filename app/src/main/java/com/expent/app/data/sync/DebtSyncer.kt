@@ -41,7 +41,8 @@ import javax.inject.Singleton
  * deletion to Firestore like any other write — durable across restarts and
  * immune to the push/delete race that plagued hard deletes. Remote tombstones
  * are applied by marking the local row deleted; tombstoned rows are filtered
- * out of every UI query.
+ * out of every UI query. A doc missing from a snapshot is left alone, so a
+ * transient empty snapshot can never wipe local rows.
  */
 @Singleton
 class DebtSyncer @Inject constructor(
@@ -85,32 +86,16 @@ class DebtSyncer @Inject constructor(
      * first arrival of a payment can never precede its debt).
      */
     private suspend fun pullAll(uid: String) {
-        var previousDebtIds = emptySet<String>()
-        var previousPaymentIds = emptySet<String>()
         combine(
             remoteStore.observeMyDebts(uid).retryWhen { _, _ -> delay(RETRY_DELAY_MS); true },
             remoteStore.observeMyPayments(uid).retryWhen { _, _ -> delay(RETRY_DELAY_MS); true }
         ) { debts, payments -> debts to payments }
             .collect { (remoteDebts, remotePayments) ->
-                val debtIds = remoteDebts.map { it.docId }.toSet()
-
-                // Debts that vanished from the snapshot were hard-deleted
-                // outside the app (console cleanup); mirror that locally.
-                (previousDebtIds - debtIds).forEach { gone ->
-                    Log.d(TAG, "pull: debt vanished from snapshot -> local delete: $gone")
-                    debtDao.deleteByRemoteId(gone)
-                }
-                previousDebtIds = debtIds
+                // A missing doc is never a hard delete: deletions travel as
+                // remote tombstones, so a transient empty snapshot cannot wipe
+                // locally cached rows or a pending local edit.
                 Log.d(TAG, "pull snapshot: debts=${remoteDebts.map { it.docId }}")
                 remoteDebts.forEach { applyDebt(it) }
-
-                val paymentIds = remotePayments.map { it.docId }.toSet()
-
-                // Payments that vanished from the snapshot were deleted remotely.
-                (previousPaymentIds - paymentIds).forEach { gone ->
-                    paymentDao.deleteByRemoteId(gone)
-                }
-                previousPaymentIds = paymentIds
                 remotePayments.forEach { applyPayment(it) }
             }
     }
@@ -170,7 +155,7 @@ class DebtSyncer @Inject constructor(
                 val remoteId = debt.remoteId ?: return@forEach
                 if (debt.updatedAt != debt.lastPushedUpdatedAt) {
                     try {
-                        remoteStore.upsertDebt(debt)
+                        remoteStore.upsertDebt(debt.toRemote())
                         debtDao.update(debt.copy(lastPushedUpdatedAt = debt.updatedAt))
                     } catch (e: Exception) {
                         Log.w(TAG, "pushDebt failed $remoteId: ${e.message}")
@@ -191,8 +176,7 @@ class DebtSyncer @Inject constructor(
                     val debtRemoteId = parent.remoteId ?: return@forEach
                     try {
                         remoteStore.upsertPayment(
-                            payment,
-                            debtRemoteId,
+                            payment.toRemote(debtRemoteId),
                             participants = listOfNotNull(parent.creatorId, parent.otherParticipantId)
                         )
                         paymentDao.update(payment.copy(lastPushedUpdatedAt = payment.updatedAt))
@@ -210,6 +194,35 @@ class DebtSyncer @Inject constructor(
         const val TAG = "DebtSync"
     }
 }
+
+/** Local rows never leave this module: the remote store only sees remote DTOs. */
+private fun DebtEntity.toRemote(): RemoteDebt = RemoteDebt(
+    docId = requireNotNull(remoteId) { "Cannot push a debt without a remoteId" },
+    participants = listOfNotNull(creatorId, otherParticipantId),
+    creatorId = creatorId.orEmpty(),
+    title = title,
+    personName = personName,
+    type = type,
+    amountCents = amountCents,
+    note = note,
+    dueTimestamp = dueTimestamp,
+    status = status,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+    deletedAt = deletedAt,
+    shareCode = shareCode
+)
+
+private fun DebtPaymentEntity.toRemote(debtRemoteId: String): RemotePayment = RemotePayment(
+    docId = requireNotNull(remoteId) { "Cannot push a payment without a remoteId" },
+    debtDocId = debtRemoteId,
+    payerId = payerId,
+    amountCents = amountCents,
+    timestamp = timestamp,
+    note = note,
+    updatedAt = updatedAt,
+    deletedAt = deletedAt
+)
 
 private fun RemoteDebt.toEntity(localId: Long): DebtEntity = DebtEntity(
     id = localId,

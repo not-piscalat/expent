@@ -16,12 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.expent.app.R
-import com.expent.app.core.util.MoneyUtil
 import com.expent.app.data.local.dao.DebtWithPaid
 import com.expent.app.data.local.entity.DebtType
 import com.expent.app.ui.theme.LocalCurrencySymbol
 import com.expent.app.ui.theme.MoneyMedium
 import com.expent.app.ui.theme.MoneySmall
+import com.expent.app.ui.theme.formatMoney
 
 /** Inner content of a debt card: type, person, totals, and progress toward settlement. */
 @Composable
@@ -62,7 +62,7 @@ fun DebtSummaryCard(item: DebtWithPaid, modifier: Modifier = Modifier) {
                 stringResource(R.string.debt_settled)
             } else {
                 stringResource(R.string.debt_remaining) + ": " +
-                    MoneyUtil.format(remaining, symbol = LocalCurrencySymbol.current)
+                    formatMoney(remaining)
             },
             style = MoneyMedium,
             color = if (settled) {
@@ -73,9 +73,9 @@ fun DebtSummaryCard(item: DebtWithPaid, modifier: Modifier = Modifier) {
         )
         Text(
             text = stringResource(R.string.debt_total) + ": " +
-                MoneyUtil.format(debt.amountCents, symbol = LocalCurrencySymbol.current) +
+                formatMoney(debt.amountCents) +
                 " · " + stringResource(R.string.debt_paid) + ": " +
-                MoneyUtil.format(item.totalPaidCents, symbol = LocalCurrencySymbol.current),
+                formatMoney(item.totalPaidCents),
             style = MoneySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
