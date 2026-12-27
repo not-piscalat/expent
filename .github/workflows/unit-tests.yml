@@ -31,6 +31,15 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # The action's default `packages` is `tools platform-tools`, but the
+          # legacy `tools` package was removed from the Android SDK repository
+          # (superseded by cmdline-tools, which this action installs separately),
+          # so `sdkmanager tools` fails with "Failed to find package 'tools'".
+          # Install only what the Robolectric unit tests need: platform-tools,
+          # the compileSdk platform (android.jar) and build-tools.
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
+          accept-android-sdk-licenses: true
 
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
