@@ -12,6 +12,18 @@ Prefer to build it yourself? See [Getting started](#getting-started).
 
 ## 📝 Changelog
 
+### v0.4.1 — 2026-12-28
+
+- Fix GitHub Actions unit-test setup: `setup-android` no longer tries to install the removed `tools` package (which broke every CI run); installs `platform-tools`, `platforms;android-35`, and `build-tools;35.0.0` explicitly instead
+- Improve app architecture and fix UX inconsistencies across all screens
+
+### v0.4.0 — 2026-12-28
+
+- **Visual identity overhaul** — new purple palette, motion, and charted stats
+- Add the growth-chart brand mark to the sign-in gate and Settings about block
+- **CI** — add GitHub Actions running the unit-test suite on every push
+- Fix flaky Robolectric unit-test worker crashes
+
 ### v0.3.1 — 2026-08-16
 
 **Per-account data on shared devices** — each Google sign-in on the same phone now keeps its own view:
