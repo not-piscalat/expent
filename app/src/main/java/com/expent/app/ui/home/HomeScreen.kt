@@ -1,36 +1,33 @@
 package com.expent.app.ui.home
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.items as lazyItems
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -78,19 +75,19 @@ import com.expent.app.core.MonthlyForecast
 import com.expent.app.core.util.DateUtil
 import com.expent.app.data.local.entity.TransactionType
 import com.expent.app.data.local.entity.WalletEntity
-import java.time.LocalDate
-import java.time.ZoneId
-import com.expent.app.ui.components.AnimatedMoneyText
 import com.expent.app.ui.components.CategoryAvatar
 import com.expent.app.ui.components.EmptyState
 import com.expent.app.ui.components.LedgerCard
 import com.expent.app.ui.components.TransactionRow
+import com.expent.app.ui.components.AnimatedMoneyText
 import com.expent.app.ui.theme.DisplayBig
 import com.expent.app.ui.theme.LocalCurrencySymbol
 import com.expent.app.ui.theme.MoneyDisplay
 import com.expent.app.ui.theme.MoneyMedium
 import com.expent.app.ui.theme.MoneySmall
 import com.expent.app.ui.theme.TitleStrong
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.math.absoluteValue
 import com.expent.app.ui.theme.formatMoney
 
@@ -104,7 +101,7 @@ fun HomeScreen(
     val wallets by viewModel.wallets.collectAsStateWithLifecycle()
     val selectedWalletId by viewModel.selectedWallet.collectAsStateWithLifecycle()
 
-    // The stat pages: swipe sideways between them; never scroll for a number.
+    // The stat pages: swipe sideways between them.
     val pages = buildList {
         add(HomePage.BALANCE)
         add(HomePage.SPENDING)
@@ -118,13 +115,11 @@ fun HomeScreen(
     }
     val pagerState = rememberPagerState(pageCount = { pages.size })
 
-    // Switching months crossfades the whole page; the stat pages slide
-    // horizontally beneath it.
     AnimatedContent(
         targetState = state.monthLabel,
         transitionSpec = {
             (fadeIn(tween(240, easing = FastOutSlowInEasing)) togetherWith fadeOut(tween(160)))
-                .using(SizeTransform(clip = false))
+                .using(androidx.compose.animation.SizeTransform(clip = false))
         },
         label = "month"
     ) { _ ->
@@ -238,16 +233,65 @@ private fun HomePageCard(
                 style = TitleStrong,
                 modifier = Modifier.fillMaxWidth()
             )
-            WalletSelector(
+            WalletSelectorInline(
                 wallets = wallets,
                 selectedWalletId = selectedWalletId,
                 onWalletSelected = onWalletSelected
             )
-            DailySpendingCard(state, modifier = Modifier.fillMaxWidth())
+            DailySpendingCardInline(state, modifier = Modifier.fillMaxWidth())
         }
         HomePage.FORECAST -> ForecastCard(state.forecast, state.forecastAccuracy, modifier)
         HomePage.NET_WORTH -> NetWorthCard(state, modifier)
         HomePage.INSIGHTS -> InsightsCard(state.insights, onOpenTransaction, onDismiss, modifier)
+    }
+}
+
+/** Wallet selector — horizontal row of wallet chips with "All wallets" option. */
+@Composable
+private fun WalletSelectorInline(
+    wallets: List<WalletEntity>,
+    selectedWalletId: Long?,
+    onWalletSelected: (Long?) -> Unit
+) {
+    if (wallets.isEmpty()) return
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(R.string.wallet_label),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.weight(1f)
+        )
+        androidx.compose.foundation.lazy.LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(wallets, key = { it.id }) { wallet ->
+                val selected = selectedWalletId == wallet.id
+                val walletColor = androidx.compose.ui.graphics.Color(wallet.colorArgb)
+                androidx.compose.material3.FilterChip(
+                    selected = selected,
+                    onClick = { onWalletSelected(wallet.id) },
+                    label = {
+                        Text(
+                            text = wallet.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) walletColor
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    leadingIcon = {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(walletColor)
+                        )
+                    }
+                )
+            }
+        }
     }
 }
 
@@ -309,7 +353,7 @@ private fun PageDots(count: Int, current: Int) {
     ) {
         repeat(count) { index ->
             val selected = index == current
-            val width by animateDpAsState(
+            val width by androidx.compose.animation.core.animateDpAsState(
                 targetValue = if (selected) 20.dp else 6.dp,
                 animationSpec = tween(220),
                 label = "dot"
@@ -331,8 +375,6 @@ private fun PageDots(count: Int, current: Int) {
 
 @Composable
 private fun BalanceCard(state: HomeUiState, modifier: Modifier = Modifier) {
-    // The month's story in one panel: the running total rides a violet wash,
-    // with the trajectory of the month drawn beneath it as a sparkline.
     val wash = Brush.verticalGradient(
         colors = listOf(
             MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
@@ -340,7 +382,6 @@ private fun BalanceCard(state: HomeUiState, modifier: Modifier = Modifier) {
             MaterialTheme.colorScheme.primary.copy(alpha = 0f)
         )
     )
-    // Cumulative balance over the month, one point per transaction in time order.
     val series = remember(state.monthTransactions) {
         state.monthTransactions
             .sortedBy { it.transaction.timestamp }
@@ -406,7 +447,6 @@ private fun BalanceCard(state: HomeUiState, modifier: Modifier = Modifier) {
     }
 }
 
-/** The month's trajectory: cumulative balance as a smooth line with a soft fill. */
 @Composable
 private fun Sparkline(
     points: List<Long>,
@@ -497,8 +537,6 @@ private fun SpendingCard(state: HomeUiState, modifier: Modifier = Modifier) {
                                 style = MaterialTheme.typography.bodyLarge
                             )
                             Spacer(Modifier.height(4.dp))
-                            // The month's spending, drawn as ruled proportions:
-                            // each bar shows that category's share of the total.
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
@@ -563,9 +601,9 @@ private fun SpendingCard(state: HomeUiState, modifier: Modifier = Modifier) {
     }
 }
 
-/** A card showing how much was spent each day of the month as a bar chart. */
+/** Daily spending card — bar chart with every day labeled, wallet scoped. */
 @Composable
-private fun DailySpendingCard(state: HomeUiState, modifier: Modifier = Modifier) {
+private fun DailySpendingCardInline(state: HomeUiState, modifier: Modifier = Modifier) {
     val daily = state.dailySpending
     val total = daily.sumOf { it.amountCents }
     val peak = daily.maxByOrNull { it.amountCents }?.amountCents ?: 0L
@@ -591,7 +629,7 @@ private fun DailySpendingCard(state: HomeUiState, modifier: Modifier = Modifier)
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                DailySpendingBarChart(
+                DailySpendingChartInline(
                     daily = daily,
                     peakCents = peak,
                     modifier = Modifier
@@ -617,48 +655,9 @@ private fun DailySpendingCard(state: HomeUiState, modifier: Modifier = Modifier)
     }
 }
 
-/** Lets the user pick which wallet the daily spending chart shows (null = all wallets). */
+/** Daily spending bar chart — every day labeled below its bar. */
 @Composable
-private fun WalletSelector(
-    wallets: List<WalletEntity>,
-    selectedWalletId: Long?,
-    onWalletSelected: (Long?) -> Unit
-) {
-    if (wallets.isEmpty()) return
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = stringResource(R.string.wallet_label),
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.weight(1f)
-        )
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            // "All wallets" option
-            SegmentedButton(
-                selected = selectedWalletId == null,
-                onClick = { onWalletSelected(null) },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = wallets.size + 1),
-                label = { Text(stringResource(R.string.wallet_all)) }
-            )
-            wallets.forEachIndexed { index, wallet ->
-                SegmentedButton(
-                    selected = selectedWalletId == wallet.id,
-                    onClick = { onWalletSelected(wallet.id) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index + 1, count = wallets.size + 1),
-                    label = { Text(wallet.name) }
-                )
-            }
-        }
-    }
-}
-
-/** A bar graph: each bar is one day of the month, height is that day's spending, with day labels below. */
-@Composable
-private fun DailySpendingBarChart(
+private fun DailySpendingChartInline(
     daily: List<DailySpending>,
     peakCents: Long,
     modifier: Modifier = Modifier
@@ -689,7 +688,6 @@ private fun DailySpendingBarChart(
                 )
             }
         }
-        // Day labels below the chart
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -717,8 +715,7 @@ private fun DailySpendingBarChart(
 @Composable
 private fun DonutChart(spending: List<CategorySpending>, modifier: Modifier = Modifier) {
     val total = spending.sumOf { it.amountCents }.coerceAtLeast(1)
-    // The coin spins up when it first appears instead of snapping into place.
-    val progress = remember { Animatable(0f) }
+    val progress = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(total) {
         progress.snapTo(0f)
         progress.animateTo(1f, animationSpec = tween(700, easing = FastOutSlowInEasing))
@@ -822,12 +819,11 @@ private fun ForecastCard(forecast: MonthlyForecast, accuracy: ForecastAccuracy, 
     }
 }
 
-/** Expected income against expected expenses on one shared scale. */
 @Composable
-private fun ForecastBars(incomeCents: Long, expenseCents: Long, modifier: Modifier = Modifier) {
+private fun ForecastBars(incomeCents: Long, expenseCents: Long) {
     val max = maxOf(incomeCents, expenseCents).coerceAtLeast(1)
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         ForecastBar(
@@ -928,7 +924,6 @@ private fun NetWorthCard(state: HomeUiState, modifier: Modifier = Modifier) {
                 valueColor = MaterialTheme.colorScheme.error
             )
             Spacer(Modifier.height(8.dp))
-            // How the month composes: cash, movement, and debt on one strip.
             NetWorthBar(state)
             Spacer(Modifier.height(8.dp))
             HorizontalDivider()
@@ -952,7 +947,6 @@ private fun NetWorthCard(state: HomeUiState, modifier: Modifier = Modifier) {
     }
 }
 
-/** How the month composes: starting cash, flow, and debt on one shared strip. */
 @Composable
 private fun NetWorthBar(state: HomeUiState, modifier: Modifier = Modifier) {
     val segments = buildList {
@@ -1100,3 +1094,5 @@ private fun insightText(insight: Insight): String {
         )
     }
 }
+
+// PageDots uses androidx.compose.animation.core.animateDpAsState directly

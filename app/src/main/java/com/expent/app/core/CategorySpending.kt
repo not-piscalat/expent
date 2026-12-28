@@ -57,7 +57,7 @@ fun List<TransactionWithCategory>.dailySpending(daysInMonth: Int): List<DailySpe
     return (1..daysInMonth).map { day ->
         DailySpending(
             day = day,
-            label = if (day == 10 || day == 20 || day == 30) day.toString() else "",
+            label = day.toString(),
             amountCents = byDay[day] ?: 0
         )
     }

@@ -1,22 +1,28 @@
 package com.expent.app.ui.wallets
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -24,11 +30,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -59,7 +64,6 @@ fun WalletsScreen(
         onCommit = { viewModel.delete(it.wallet) }
     )
 
-    // Always show all wallets; the default wallet is protected from deletion
     val visible = wallets
 
     Scaffold(
@@ -106,52 +110,20 @@ fun WalletsScreen(
             } else {
                 LazyColumn {
                     items(visible, key = { it.wallet.id }) { item ->
-                        Column {
-                            ListItem(
-                                headlineContent = {
-                                    Column(modifier = Modifier.fillMaxWidth()) {
-                                        Text(
-                                            text = item.wallet.name,
-                                            style = MaterialTheme.typography.titleMedium
-                                        )
-                                        Text(
-                                            text = formatMoney(item.balanceCents),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                },
-                                leadingContent = {
-                                    CategoryAvatar(
-                                        iconName = item.wallet.iconName,
-                                        colorArgb = item.wallet.colorArgb
-                                    )
-                                },
-                                trailingContent = {
-                                    if (!item.wallet.isDefault) {
-                                        IconButton(
-                                            onClick = { undoDelete.requestDelete(item) }
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Delete,
-                                                contentDescription = stringResource(R.string.delete),
-                                                tint = MaterialTheme.colorScheme.outline
-                                            )
-                                        }
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .then(
-                                        if (item.wallet.isDefault) Modifier
-                                        else Modifier.clickable(onClick = { onEditWallet(item.wallet.id) })
-                                    )
-                            )
-                            HorizontalDivider(
-                                thickness = 1.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant
-                            )
-                        }
+                        WalletRow(
+                            wallet = item.wallet,
+                            balanceCents = item.balanceCents,
+                            isDefault = item.wallet.isDefault,
+                            onEdit = { if (!item.wallet.isDefault) onEditWallet(item.wallet.id) },
+                            onDelete = { if (!item.wallet.isDefault) undoDelete.requestDelete(item) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
                     }
                 }
             }
@@ -165,4 +137,104 @@ fun WalletsScreen(
         deleteLabel = stringResource(R.string.delete),
         cancelLabel = stringResource(R.string.cancel)
     )
+}
+
+/** A wallet row — color dot, name, balance, default badge, edit/delete actions. */
+@Composable
+private fun WalletRow(
+    wallet: com.expent.app.data.local.entity.WalletEntity,
+    balanceCents: Long,
+    isDefault: Boolean,
+    onEdit: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val walletColor = Color(wallet.colorArgb)
+
+    Row(
+        modifier = modifier
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                onClick = { onEdit?.invoke() },
+                enabled = onEdit != null
+            ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Leading: color dot + default badge overlay
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(walletColor)
+        ) {
+            if (isDefault) {
+                Text(
+                    text = "D",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                    ),
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+        }
+
+        Spacer(Modifier.width(16.dp))
+
+        // Middle: name + balance
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = wallet.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = formatMoney(balanceCents),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = when {
+                        balanceCents > 0 -> MaterialTheme.colorScheme.primary
+                        balanceCents < 0 -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+                if (isDefault) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.wallet_default),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+
+        // Trailing actions
+        if (onDelete != null) {
+            Spacer(Modifier.width(8.dp))
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.size(44.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Delete,
+                    contentDescription = stringResource(R.string.delete),
+                    tint = MaterialTheme.colorScheme.outline
+                )
+            }
+        } else if (onEdit != null) {
+            Spacer(Modifier.width(8.dp))
+            IconButton(
+                onClick = onEdit,
+                modifier = Modifier.size(44.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Edit,
+                    contentDescription = stringResource(R.string.edit),
+                    tint = MaterialTheme.colorScheme.outlineVariant
+                )
+            }
+        }
+    }
 }

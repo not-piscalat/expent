@@ -4,12 +4,13 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-// Expent's palette: light and dark purple. Light theme is lavender-paper with a
-// deep violet primary; dark theme is plum-night with a light lavender primary.
-// The violet is deliberately bluer and brighter than Material's default purple
-// so it reads as Expent's, not the framework's.
+// ════════════════════════════════════════════════════════════════════════════
+// Expent brand palette — light and dark purple.
+// Light theme: lavender-paper with deep violet primary.
+// Dark theme: plum-night with light lavender primary.
+// ════════════════════════════════════════════════════════════════════════════
 
-// Light theme
+// Light theme brand colors
 val Violet = Color(0xFF6C4BD1)
 val VioletDeep = Color(0xFF3E2A7D)
 val LavenderMist = Color(0xFFE8E1FA)
@@ -19,7 +20,7 @@ val Amethyst = Color(0xFF8E4FA8)
 val InkViolet = Color(0xFF211D2E)
 val MutedViolet = Color(0xFF5B5769)
 
-// Dark theme
+// Dark theme brand colors
 val PlumNight = Color(0xFF161123)
 val PlumSurface = Color(0xFF1E1831)
 val PlumRaised = Color(0xFF262042)
@@ -27,6 +28,45 @@ val Lavender = Color(0xFFC5B3F5)
 val LavenderBright = Color(0xFFE7DEFF)
 val PlumContainer = Color(0xFF44307E)
 val PlumMuted = Color(0xFFB3ADC6)
+
+// ════════════════════════════════════════════════════════════════════════════
+// Wallet type colors — each wallet type gets a distinct accent.
+// ════════════════════════════════════════════════════════════════════════════
+val WalletColorOwn = Color(0xFF6C4BD1)        // violet
+val WalletColorBank = Color(0xFF2563EB)       // blue
+val WalletColorOnline = Color(0xFF059669)     // emerald
+val WalletColorCash = Color(0xFFF59E0B)       // amber
+val WalletColorEnvelope = Color(0xFFDB2777)   // pink
+
+fun walletColorForType(type: String): Color = when (type) {
+    "BANK" -> WalletColorBank
+    "ONLINE_WALLET" -> WalletColorOnline
+    "CASH" -> WalletColorCash
+    "ENVELOPE" -> WalletColorEnvelope
+    else -> WalletColorOwn // OWN / default
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// Semantic color tokens — used by components instead of raw Material roles.
+// ════════════════════════════════════════════════════════════════════════════
+object ExpentColor {
+    /** Income positive indicator. */
+    val income = Color(0xFF059669)
+    /** Expense negative indicator. */
+    val expense = Color(0xFFDC2626)
+    /** Neutral / muted text. */
+    val neutral = Color(0xFF6B7280)
+    /** Success state. */
+    val success = Color(0xFF10B981)
+    /** Warning state. */
+    val warning = Color(0xFFF59E0B)
+    /** Info state. */
+    val info = Color(0xFF3B82F6)
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// Material 3 color schemes built from the brand palette.
+// ════════════════════════════════════════════════════════════════════════════
 
 internal val LightColors = lightColorScheme(
     primary = Violet,

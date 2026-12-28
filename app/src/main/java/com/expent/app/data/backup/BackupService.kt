@@ -7,6 +7,7 @@ import com.expent.app.data.local.dao.DebtDao
 import com.expent.app.data.local.dao.DebtPaymentDao
 import com.expent.app.data.local.dao.RecurringTemplateDao
 import com.expent.app.data.local.dao.TransactionDao
+import com.expent.app.data.local.dao.WalletDao
 import com.expent.app.core.CurrencyOption
 import com.expent.app.core.ThemeOption
 import com.expent.app.data.repository.SettingsRepository
@@ -22,6 +23,7 @@ class BackupService @Inject constructor(
     private val debtDao: DebtDao,
     private val paymentDao: DebtPaymentDao,
     private val recurringTemplateDao: RecurringTemplateDao,
+    private val walletDao: WalletDao,
     private val settingsRepository: SettingsRepository
 ) {
 
@@ -30,6 +32,7 @@ class BackupService @Inject constructor(
             exportedAt = System.currentTimeMillis(),
             categories = categoryDao.getAll(),
             transactions = transactionDao.getAll(),
+            wallets = walletDao.getAll(),
             debts = debtDao.getAll(),
             payments = paymentDao.getAll(),
             recurringTemplates = recurringTemplateDao.getAll(),
@@ -51,8 +54,10 @@ class BackupService @Inject constructor(
             debtDao.clearAll()
             transactionDao.clearAll()
             categoryDao.clearAll()
+            walletDao.clearAll()
 
             // Insert parents before children so foreign keys stay valid.
+            walletDao.insertAll(data.wallets)
             categoryDao.insertAll(data.categories)
             transactionDao.insertAll(data.transactions)
             debtDao.insertAll(data.debts)

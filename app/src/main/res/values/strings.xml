@@ -195,6 +195,8 @@
     <string name="wallet_type_envelope">Budget envelope</string>
     <string name="wallet_label">Wallet</string>
     <string name="wallet_all">All wallets</string>
+    <string name="wallet_default">Default</string>
+    <string name="transaction_type">Type</string>
     <string name="wallet_saved">Wallet saved</string>
     <string name="deleted_wallet">Wallet deleted</string>
     <string name="wallets_empty_title">No wallets</string>

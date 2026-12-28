@@ -12,6 +12,14 @@ fun ExpentTheme(
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = ExpentTypography,
+        shapes = ExpentShapes,
         content = content
     )
 }
+
+/** Expent shape tokens mapped to Material 3 Shapes. */
+private val ExpentShapes = androidx.compose.material3.Shapes(
+    small = androidx.compose.foundation.shape.RoundedCornerShape(ExpentShape.small),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(ExpentShape.medium),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(ExpentShape.large)
+)
