@@ -12,6 +12,16 @@ Prefer to build it yourself? See [Getting started](#getting-started).
 
 ## 📝 Changelog
 
+### v0.5.0 — 2026-12-28
+
+- **Wallet cards** — prominent balance, color-coded type dot, default wallet badge ("D"); non-default wallets editable on tap, default protected from deletion
+- **Daily spending chart** — every day of the month now labeled below its bar (was only 10/20/30); wallet selector as FilterChip row with color indicators
+- **Transaction form** — amount field prominent at top with currency prefix; category and wallet as row-based FilterChip selectors
+- **Bottom navigation** — replaced coin dock with labeled nav bar; 48dp touch targets for accessibility; active destination highlighted in brand color
+- **Design system** — spacing/shape/dimension tokens (4dp grid), semantic color tokens, wallet type colors
+- **Backup** — wallets now included in export and restore (were previously missing)
+- Firebase Auth, Crashlytics, and Analytics preserved intact
+
 ### v0.4.3 — 2026-12-28
 
 - **Wallet UX fixes** — wallet type picker is now a finger-friendly radio list (was cramped segmented buttons); icon picker shows labels and clear selection state; color palette expanded from 12 to 28 swatches
