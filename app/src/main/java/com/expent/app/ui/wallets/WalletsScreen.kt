@@ -6,10 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -20,6 +16,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -62,7 +59,8 @@ fun WalletsScreen(
         onCommit = { viewModel.delete(it.wallet) }
     )
 
-    val visible = wallets.filter { !it.wallet.isDefault || wallets.size > 1 }
+    // Always show all wallets; the default wallet is protected from deletion
+    val visible = wallets
 
     Scaffold(
         snackbarHost = { SnackbarHost(undoDelete.snackbarHostState) },
@@ -109,43 +107,46 @@ fun WalletsScreen(
                 LazyColumn {
                     items(visible, key = { it.wallet.id }) { item ->
                         Column {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        if (!item.wallet.isDefault) {
-                                            onEditWallet(item.wallet.id)
-                                        }
-                                    },
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                CategoryAvatar(
-                                    iconName = item.wallet.iconName,
-                                    colorArgb = item.wallet.colorArgb
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = item.wallet.name,
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text = formatMoney(item.balanceCents),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                if (!item.wallet.isDefault) {
-                                    IconButton(onClick = { undoDelete.requestDelete(item) }) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Delete,
-                                            contentDescription = stringResource(R.string.delete),
-                                            tint = MaterialTheme.colorScheme.outline
+                            ListItem(
+                                headlineContent = {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        Text(
+                                            text = item.wallet.name,
+                                            style = MaterialTheme.typography.titleMedium
+                                        )
+                                        Text(
+                                            text = formatMoney(item.balanceCents),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                }
-                            }
+                                },
+                                leadingContent = {
+                                    CategoryAvatar(
+                                        iconName = item.wallet.iconName,
+                                        colorArgb = item.wallet.colorArgb
+                                    )
+                                },
+                                trailingContent = {
+                                    if (!item.wallet.isDefault) {
+                                        IconButton(
+                                            onClick = { undoDelete.requestDelete(item) }
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Delete,
+                                                contentDescription = stringResource(R.string.delete),
+                                                tint = MaterialTheme.colorScheme.outline
+                                            )
+                                        }
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (item.wallet.isDefault) Modifier
+                                        else Modifier.clickable(onClick = { onEditWallet(item.wallet.id) })
+                                    )
+                            )
                             HorizontalDivider(
                                 thickness = 1.dp,
                                 color = MaterialTheme.colorScheme.outlineVariant

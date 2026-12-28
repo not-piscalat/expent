@@ -656,7 +656,7 @@ private fun WalletSelector(
     }
 }
 
-/** A bar graph: each bar is one day of the month, height is that day's spending. */
+/** A bar graph: each bar is one day of the month, height is that day's spending, with day labels below. */
 @Composable
 private fun DailySpendingBarChart(
     daily: List<DailySpending>,
@@ -665,22 +665,50 @@ private fun DailySpendingBarChart(
 ) {
     if (daily.isEmpty() || peakCents <= 0) return
     val color = MaterialTheme.colorScheme.primary
-    Canvas(modifier = modifier) {
-        val size = size
-        val barCount = daily.size
-        val barWidth = size.width / barCount * 0.6f
-        val gap = (size.width - barWidth * barCount) / (barCount - 1).coerceAtLeast(1)
-        val maxHeight = size.height - 8f
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier = modifier) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(160.dp)
+        ) {
+            val size = size
+            val barCount = daily.size
+            val barWidth = size.width / barCount * 0.6f
+            val gap = (size.width - barWidth * barCount) / (barCount - 1).coerceAtLeast(1)
+            val maxHeight = size.height - 4f
 
-        daily.forEachIndexed { index, day ->
-            val x = index * (barWidth + gap) + gap / 2
-            val barHeight = (day.amountCents.toFloat() / peakCents) * maxHeight
-            val y = size.height - 8f - barHeight
-            drawRect(
-                color = color,
-                topLeft = Offset(x, y),
-                size = androidx.compose.ui.geometry.Size(barWidth, barHeight)
-            )
+            daily.forEachIndexed { index, day ->
+                val x = index * (barWidth + gap) + gap / 2
+                val barHeight = (day.amountCents.toFloat() / peakCents) * maxHeight
+                val y = size.height - 4f - barHeight
+                drawRect(
+                    color = color,
+                    topLeft = Offset(x, y),
+                    size = androidx.compose.ui.geometry.Size(barWidth, barHeight)
+                )
+            }
+        }
+        // Day labels below the chart
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            daily.forEachIndexed { index, day ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 1.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = day.day.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = labelColor,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
         }
     }
 }

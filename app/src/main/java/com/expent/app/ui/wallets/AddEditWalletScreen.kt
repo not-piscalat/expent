@@ -3,33 +3,26 @@ package com.expent.app.ui.wallets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -45,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,9 +81,8 @@ fun AddEditWalletScreen(
         Column(
             modifier = Modifier
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             OutlinedTextField(
                 value = state.name,
@@ -102,54 +95,36 @@ fun AddEditWalletScreen(
 
             Text(
                 text = stringResource(R.string.wallet_type_label),
-                style = MaterialTheme.typography.labelLarge
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.fillMaxWidth()
             )
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                WalletType.entries.forEachIndexed { index, walletType ->
-                    SegmentedButton(
-                        selected = state.type == walletType,
-                        onClick = { viewModel.setType(walletType) },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = WalletType.entries.size),
-                        label = { Text(stringResource(walletTypeLabel(walletType))) }
-                    )
-                }
-            }
+            WalletTypeSelector(
+                selected = state.type,
+                onTypeSelected = { viewModel.setType(it) },
+                enabled = !isSaving
+            )
 
             Text(
                 text = stringResource(R.string.choose_icon),
-                style = MaterialTheme.typography.labelLarge
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.fillMaxWidth()
             )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(CategoryIcons.all, key = { it.first }) { (name, icon) ->
-                    FilterChip(
-                        selected = state.iconName == name,
-                        onClick = { viewModel.selectIcon(name) },
-                        label = {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = name,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        },
-                        enabled = !isSaving
-                    )
-                }
-            }
+            IconPicker(
+                selected = state.iconName,
+                onIconSelected = { viewModel.selectIcon(it) },
+                enabled = !isSaving
+            )
 
             Text(
                 text = stringResource(R.string.choose_color),
-                style = MaterialTheme.typography.labelLarge
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.fillMaxWidth()
             )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(CategoryColors.palette, key = { it }) { colorArgb ->
-                    ColorSwatch(
-                        colorArgb = colorArgb,
-                        selected = state.colorArgb == colorArgb,
-                        onClick = { viewModel.selectColor(colorArgb) },
-                        enabled = !isSaving
-                    )
-                }
-            }
+            ColorPicker(
+                selected = state.colorArgb,
+                onColorSelected = { viewModel.selectColor(it) },
+                enabled = !isSaving
+            )
 
             Button(
                 onClick = {
@@ -174,23 +149,127 @@ fun AddEditWalletScreen(
     }
 }
 
+/** Wallet type selector — radio list, easier to tap than segmented buttons on mobile. */
 @Composable
-private fun ColorSwatch(colorArgb: Long, selected: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
-    Box(
-        modifier = Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(Color(colorArgb))
-            .then(
-                if (selected) {
-                    Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                } else {
-                    Modifier
+private fun WalletTypeSelector(
+    selected: WalletType,
+    onTypeSelected: (WalletType) -> Unit,
+    enabled: Boolean = true
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        WalletType.entries.forEachIndexed { _, walletType ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                        onClick = { if (enabled) onTypeSelected(walletType) },
+                        enabled = enabled
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(
+                    selected = selected == walletType,
+                    onClick = { if (enabled) onTypeSelected(walletType) },
+                    enabled = enabled
+                )
+                Text(
+                    text = stringResource(walletTypeLabel(walletType)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(start = 12.dp)
+                )
+            }
+        }
+    }
+}
+
+/** Icon picker — grid-like rows of tappable icons with labels. */
+@Composable
+private fun IconPicker(
+    selected: String?,
+    onIconSelected: (String) -> Unit,
+    enabled: Boolean = true
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        CategoryIcons.all.forEachIndexed { _, pair ->
+            val name = pair.first
+            val icon = pair.second
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                        onClick = { if (enabled) onIconSelected(name) },
+                        enabled = enabled
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .border(
+                            if (selected == name) 2.dp else 0.dp,
+                            MaterialTheme.colorScheme.primary,
+                            CircleShape
+                        )
+                        .background(
+                            if (selected == name) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                            else Color.Transparent
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = name,
+                        tint = if (selected == name) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
-            )
-            .clickable(onClick = onClick, enabled = enabled),
-        contentAlignment = Alignment.Center
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(start = 12.dp)
+                )
+            }
+        }
+    }
+}
+
+/** Color picker — horizontal row of color swatches. */
+@Composable
+private fun ColorPicker(
+    selected: Long,
+    onColorSelected: (Long) -> Unit,
+    enabled: Boolean = true
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        CategoryColors.palette.forEachIndexed { _, colorArgb ->
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color(colorArgb))
+                    .border(
+                        if (selected == colorArgb) 3.dp else 0.dp,
+                        MaterialTheme.colorScheme.primary,
+                        CircleShape
+                    )
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                        onClick = { if (enabled) onColorSelected(colorArgb) },
+                        enabled = enabled
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+            }
+        }
     }
 }
 

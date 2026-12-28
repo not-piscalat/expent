@@ -12,6 +12,13 @@ Prefer to build it yourself? See [Getting started](#getting-started).
 
 ## 📝 Changelog
 
+### v0.4.3 — 2026-12-28
+
+- **Wallet UX fixes** — wallet type picker is now a finger-friendly radio list (was cramped segmented buttons); icon picker shows labels and clear selection state; color palette expanded from 12 to 28 swatches
+- **Daily spending chart** — each bar now shows its day number below; chart scopes spending to the selected wallet via the new wallet selector
+- **Wallets screen** — default "Own Money" wallet is always visible (was hidden when it was the only wallet); delete button no longer conflicts with row tap; non-default wallets can be edited, default is protected
+- **Robustness** — wallet balance computation verified with unit tests covering income/expense netting; legacy transactions without walletId remain supported
+
 ### v0.4.2 — 2026-12-28
 
 - **Wallets** — manage money across multiple wallets: Own Money (default), bank accounts, online wallets (GCash, Maya), cash, and budget envelopes (house budget, etc.)
